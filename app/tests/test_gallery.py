@@ -172,5 +172,5 @@ def test_home_lists_the_series_closest_to_finishing(tmp_path):
     assert page.index("Near Run") < page.index("Far Run")  # 2 to go before 9
     assert "2 to go" in page and "missing 4–5" in page and "missing 2–10" in page
     assert "9 to go" in page
-    assert "1 series complete" in page and 'href="/series?status=complete"' in page
+    assert "1 complete" in page and 'href="/series?status=complete"' in page
     assert "Done Run" not in page and "Untouched Run" not in page

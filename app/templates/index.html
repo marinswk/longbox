@@ -62,7 +62,7 @@
   <div class="flex items-baseline justify-between gap-3">
     <h2 class="font-display text-2xl">Closest to finishing</h2>
     {% if complete_count %}
-    <a href="/series?status=complete" class="text-xs text-gray-500 hover:underline">{{ complete_count }} series complete</a>
+    <a href="/series?status=complete" class="shrink-0 text-xs text-gray-500 hover:underline">{{ complete_count }} complete</a>
     {% endif %}
   </div>
   {% if progress_rows %}
