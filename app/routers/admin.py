@@ -30,7 +30,6 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from sqlalchemy import delete as sa_delete
 from sqlmodel import select
 
 from app.db import get_session
@@ -291,29 +290,24 @@ async def admin_inconsistencies(request: Request, session: SessionDep) -> HTMLRe
 
 @router.post("/admin/cleanup-orphans", response_class=HTMLResponse)
 async def cleanup_orphan_series(request: Request, session: SessionDep) -> HTMLResponse:
-    """One-shot sweep: delete every Series row that no Comic points at.
+    """One-shot sweep: delete every Series row that no comic belongs to
+    (neither as primary series nor through the multi-series links), and
+    the link rows whose comic, series, tag, … is gone.
 
-    Auto-pruning kicks in on comic delete going forward, but legacy DBs
-    can have a backlog of zero-comic series from earlier experiments.
+    Deleting a comic cleans up after itself; this is for older
+    databases with a backlog from before that worked.
     Returns a small partial showing how many were dropped.
     """
-    series_with_comics = (
-        await session.exec(select(Comic.series_id).where(Comic.series_id.is_not(None)))
-    ).all()
-    in_use = {sid for sid in series_with_comics if sid is not None}
+    from app.services.comic_delete import prune_leftover_links, prune_unused_series
+    links = await prune_leftover_links(session)
+    series_ids = (await session.exec(select(Series.id))).all()
+    pruned = await prune_unused_series(session, series_ids)
+    await session.commit()
 
-    all_series = (await session.exec(select(Series))).all()
-    orphans = [s for s in all_series if s.id not in in_use]
-
-    if orphans:
-        await session.exec(
-            sa_delete(Series).where(Series.id.in_([s.id for s in orphans]))
-        )
-        await session.commit()
-
+    extra = f" Removed {links} leftover link{'' if links == 1 else 's'}." if links else ""
     return HTMLResponse(
         f'<div class="rounded-lg border-2 border-crawl bg-crawl-light/30 p-3 text-sm">'
-        f'<p class="font-semibold">POW! Pruned {len(orphans)} orphan series.</p>'
+        f'<p class="font-semibold">POW! Pruned {pruned} orphan series.{extra}</p>'
         f'</div>'
     )
 

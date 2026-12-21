@@ -149,6 +149,9 @@ async def _create_stub_from_wookieepedia(
         fandom="star wars",
     )
     session.add(stub)
+    await session.flush()
+    from app.services.series_links import set_primary_series
+    await set_primary_series(session, stub, stub.series_id)
     await session.commit()
     await session.refresh(stub)
     return stub

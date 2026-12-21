@@ -499,6 +499,9 @@ async def _attach_inferred_series(comic_id: int) -> None:
     # / writes from Phase 2 are done; we can hold this session as
     # long as we like.
     async with SessionLocal() as session:
+        # The lookups above can take a while; the comic may be gone.
+        if await session.get(Comic, comic_id) is None:
+            return
         for group, canonical_name, canonical_article, issues, canceled in resolved:
             # Look up by canonical name first. If absent AND the
             # canonical differs from the guess, also check the guess —
@@ -541,8 +544,7 @@ async def _attach_inferred_series(comic_id: int) -> None:
                 # updating an instance's primary key columns cleanly
                 # (the (comic_id, series_id) composite would change),
                 # and we may already have rows at the destination PK.
-                from sqlalchemy import update as sa_update, delete as sa_delete, text
-                from app.models import ComicSeries as _CS
+                from sqlalchemy import update as sa_update, delete as sa_delete
                 # Snapshot ids before we drop the ORM-managed instance.
                 # Accessing `.id` after a `session.delete()` triggers a
                 # lazy-load outside the greenlet context and explodes.
@@ -554,19 +556,9 @@ async def _attach_inferred_series(comic_id: int) -> None:
                     .where(Comic.series_id == gid)
                     .values(series_id=eid)
                 )
-                # 2. Copy guess link rows into canonical rows. INSERT
-                #    OR IGNORE handles the case where a comic is
-                #    already linked to both (would-be PK collision).
-                await session.exec(text(
-                    "INSERT OR IGNORE INTO comicseries "
-                    "  (comic_id, series_id, is_primary, created_at) "
-                    "SELECT comic_id, :canonical, is_primary, created_at "
-                    "FROM comicseries WHERE series_id = :guess"
-                ).bindparams(canonical=eid, guess=gid))
-                # 3. Drop all guess-pointed link rows + the guess row.
-                await session.exec(
-                    sa_delete(_CS).where(_CS.series_id == gid)
-                )
+                # 2. Move the guess's link rows, then drop the guess row.
+                from app.services.series_merge import move_series_links
+                await move_series_links(session, gid, eid)
                 await session.exec(
                     sa_delete(Series).where(Series.id == gid)
                 )
@@ -1011,27 +1003,10 @@ async def add_save(
         session.add(comic)
         await session.commit()
         await session.refresh(comic)
-        # Mirror the primary series link into the multi-series link
-        # table. The Comic's `series_id` stays as the "primary" pointer
-        # for backward-compat queries; ComicSeries is the source of
-        # truth for membership-aware views. Guard against duplicate
-        # inserts — the lifespan backfill may have already created
-        # this row (it runs on every cold start across the shared
-        # test DB, and an end user re-saving the same comic shouldn't
-        # crash either).
-        if comic.series_id is not None:
-            from app.models import ComicSeries
-            already = (await session.exec(
-                select(ComicSeries).where(
-                    ComicSeries.comic_id == comic.id,
-                    ComicSeries.series_id == comic.series_id,
-                )
-            )).first()
-            if already is None:
-                session.add(ComicSeries(
-                    comic_id=comic.id, series_id=comic.series_id, is_primary=True,
-                ))
-                await session.commit()
+        # Mirror the primary series into the multi-series link table.
+        from app.services.series_links import set_primary_series
+        await set_primary_series(session, comic, comic.series_id)
+        await session.commit()
         if comic.cover_url_remote:
             background.add_task(_download_and_store_cover, comic.id, comic.cover_url_remote)
 

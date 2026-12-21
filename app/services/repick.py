@@ -27,10 +27,11 @@ from datetime import UTC, datetime
 from typing import Optional
 
 from fastapi import BackgroundTasks
-from sqlalchemy import select as sa_select, delete as sa_delete
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.models import Comic, Series
+from app.models import Comic
+from app.services.comic_delete import prune_unused_series
+from app.services.series_links import set_primary_series
 
 
 @dataclass
@@ -161,7 +162,7 @@ async def apply_repick(
             publisher_row.id if publisher_row else None,
         )
         if series_row and series_row.id != comic.series_id:
-            comic.series_id = series_row.id
+            await set_primary_series(session, comic, series_row.id)
             new_series_id = series_row.id
 
     comic.updated_at = datetime.now(UTC)
@@ -188,15 +189,8 @@ async def apply_repick(
     # 5. Auto-prune the previous series if the move left it empty.
     pruned = False
     if old_series_id and old_series_id != new_series_id:
-        remaining = (await session.exec(
-            sa_select(Comic.id).where(Comic.series_id == old_series_id).limit(1)
-        )).first()
-        if remaining is None:
-            await session.exec(
-                sa_delete(Series).where(Series.id == old_series_id)
-            )
-            await session.commit()
-            pruned = True
+        pruned = await prune_unused_series(session, [old_series_id]) > 0
+        await session.commit()
 
     return RepickOutcome(
         ok=True,

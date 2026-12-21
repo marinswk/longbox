@@ -206,6 +206,10 @@ truth for this.
   BEFORE `/series/{series_id}` in `app/routers/series.py` so the
   static path wins. If you add another `/series/{static-thing}` route,
   put it ahead of the typed-id route.
+- **Foreign keys are enforced** (`app/db.py`). Delete comics only through
+  `comic_delete.delete_comics` and change a comic's primary series only
+  through `series_links.set_primary_series`; a new table that references
+  `comic.id` goes into `_OWNED_REFERENCES`.
 - **HTMX OOB swaps trip duplicate `id` issues.** The import-resolve
   page caught one of these once (the OOB-progress block was being
   emitted N times per page). Pattern fix: emit OOB blocks ONLY in

@@ -392,20 +392,13 @@ async def series_auto_link(
                     # sub-imprint detector landed), adopt it. Collision
                     # with an existing series → merge into that one.
                     if cand.series != series.name:
-                        from sqlalchemy import update as sa_update
                         target = (await session.exec(
                             select(Series).where(Series.name == cand.series)
                         )).first()
                         if target and target.id != series.id:
                             # Merge our series into the existing target.
-                            old_id = series.id
-                            await session.exec(
-                                sa_update(Comic)
-                                .where(Comic.series_id == old_id)
-                                .values(series_id=target.id)
-                            )
-                            await session.delete(series)
-                            await session.commit()
+                            from app.services.series_merge import merge_series
+                            await merge_series(session, series.id, target.id)
                             series = target
                             series_id = target.id
                         else:

@@ -339,38 +339,41 @@ async def comic_edit(
     # accidentally orphan their series.
     series_name_clean = (series_name or "").strip()
     publisher_clean = (publisher or "").strip()
-    if (series_name_clean or publisher_clean) and comic.series_id:
+    if comic.series_id is None and publisher_clean and not series_name_clean:
+        # The publisher hangs off the series; like /add/save, fall back
+        # to the title so it has something to attach to.
+        series_name_clean = title.strip()
+    if series_name_clean or (publisher_clean and comic.series_id):
         from app.routers.add import (
             _get_or_create_publisher, _get_or_create_series,
         )
+        from app.services.series_links import set_primary_series
+        pub_row = (
+            await _get_or_create_publisher(session, publisher_clean)
+            if publisher_clean else None
+        )
+        current_series = (
+            await session.get(Series, comic.series_id) if comic.series_id else None
+        )
+        target_series = current_series
         # If the user typed a different series name, move the comic
         # (find-or-create), so we don't rewrite the parent series's name
         # and accidentally rename it for every sibling comic too.
-        target_series_id: int | None = comic.series_id
-        if series_name_clean:
-            current_series = await session.get(Series, comic.series_id)
-            if current_series is None or current_series.name != series_name_clean:
-                pub_for_series = None
-                if publisher_clean:
-                    pub_row = await _get_or_create_publisher(session, publisher_clean)
-                    pub_for_series = pub_row.id if pub_row else None
-                elif current_series:
-                    pub_for_series = current_series.publisher_id
-                new_series = await _get_or_create_series(
-                    session, series_name_clean, pub_for_series,
-                )
-                if new_series:
-                    target_series_id = new_series.id
-                    comic.series_id = new_series.id
-
-        # Publisher edit applies to the (possibly newly-assigned) series.
-        if publisher_clean and target_series_id is not None:
-            ser = await session.get(Series, target_series_id)
-            if ser is not None:
-                pub_row = await _get_or_create_publisher(session, publisher_clean)
-                if pub_row and ser.publisher_id != pub_row.id:
-                    ser.publisher_id = pub_row.id
-                    session.add(ser)
+        if series_name_clean and (
+            current_series is None or current_series.name != series_name_clean
+        ):
+            pub_id = pub_row.id if pub_row else (
+                current_series.publisher_id if current_series else None
+            )
+            target_series = await _get_or_create_series(
+                session, series_name_clean, pub_id,
+            )
+        if target_series is not None:
+            await set_primary_series(session, comic, target_series.id)
+            # Publisher edit applies to the (possibly newly-assigned) series.
+            if pub_row and target_series.publisher_id != pub_row.id:
+                target_series.publisher_id = pub_row.id
+                session.add(target_series)
 
     comic.updated_at = datetime.now(UTC)
     session.add(comic)
@@ -506,62 +509,9 @@ async def comic_delete(comic_id: int, session: SessionDep) -> Response:
     if comic is None:
         raise HTTPException(status_code=404, detail="comic not found")
 
-    # Snapshot every series this comic was linked to — primary FK +
-    # multi-series link table. We'll check each one for orphan-status
-    # after the comic is gone.
-    from app.models import ComicSeries, ComicContainment
-    from sqlalchemy import func as _func, delete as sa_delete
-    linked_series_ids: set[int] = set()
-    if comic.series_id is not None:
-        linked_series_ids.add(comic.series_id)
-    link_rows = (await session.exec(
-        select(ComicSeries.series_id).where(ComicSeries.comic_id == comic_id)
-    )).all()
-    for r in link_rows:
-        linked_series_ids.add(r if isinstance(r, int) else r[0])
-
-    # Cascade: drop link rows (ComicSeries + ComicContainment in both
-    # directions) before the comic itself, so we don't leave dangling
-    # FK references.
-    await session.exec(sa_delete(ComicSeries).where(ComicSeries.comic_id == comic_id))
-    await session.exec(sa_delete(ComicContainment).where(ComicContainment.parent_id == comic_id))
-    await session.exec(sa_delete(ComicContainment).where(ComicContainment.child_id == comic_id))
-    copies = await session.exec(select(Copy).where(Copy.comic_id == comic_id))
-    for c in copies.all():
-        await session.delete(c)
-    await session.delete(comic)
-    await session.commit()
-
-    # Auto-prune every now-orphan series: any of the previously-linked
-    # series rows that no longer has any Comic referencing it (via
-    # Comic.series_id OR ComicSeries pointing at a still-existing
-    # comic) gets deleted so the library facets / dropdowns don't
-    # keep ghost entries. Publishers are left alone — they can be
-    # referenced by other series we still have.
-    #
-    # The link-count JOINs to Comic so dangling ComicSeries rows
-    # (pointing at comic_ids that no longer exist) don't accidentally
-    # protect the series from being pruned.
-    for sid in linked_series_ids:
-        primary_refs = (await session.exec(
-            select(_func.count(Comic.id)).where(Comic.series_id == sid)
-        )).first()
-        primary_n = primary_refs[0] if isinstance(primary_refs, tuple) else primary_refs
-        link_refs = (await session.exec(
-            select(_func.count())
-            .select_from(ComicSeries)
-            .join(Comic, Comic.id == ComicSeries.comic_id)
-            .where(ComicSeries.series_id == sid)
-        )).first()
-        link_n = link_refs[0] if isinstance(link_refs, tuple) else link_refs
-        if int(primary_n or 0) == 0 and int(link_n or 0) == 0:
-            # Drop any dangling link rows that point at gone comics
-            # before deleting the series — keeps the FK cleanup tidy.
-            await session.exec(sa_delete(ComicSeries).where(ComicSeries.series_id == sid))
-            ghost = await session.get(Series, sid)
-            if ghost is not None:
-                await session.delete(ghost)
-    await session.commit()
+    # Takes the copies, every link row and any series left empty with it.
+    from app.services.comic_delete import delete_comics
+    await delete_comics(session, [comic_id])
 
     return Response(status_code=204, headers={"HX-Redirect": "/library"})
 

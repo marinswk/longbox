@@ -76,6 +76,8 @@ app/
 │   ├── repick.py                apply_repick  (used by /repick AND /refresh)
 │   ├── fandoms.py               Comic.fandom helpers + EVERY lifespan backfill
 │   ├── series_progress.py       compute_progress + match_owned
+│   ├── series_links.py          set_primary_series (Comic.series_id + ComicSeries in step)
+│   ├── comic_delete.py          delete_comics + orphan-series / leftover-link pruning
 │   ├── series_merge.py          merge_series (collapse two series rows into one)
 │   ├── library_cleanup.py       heavy-pass library cleanup
 │   ├── duplicates.py            redundant-ownership report builder
@@ -94,7 +96,7 @@ app/
 ├── static/             tiny static assets (SVG icons only)
 └── tests/              pytest suite (484 tests across 59 files)
 
-alembic/versions/       0001 → 0012 sequential migrations
+alembic/versions/       0001 → 0013 sequential migrations
 .githooks/pre-commit    prompt-injection marker scan (opt-in via core.hooksPath)
 Dockerfile              multi-stage: builder → test → runtime
 docker-compose.yml      single-container production deploy

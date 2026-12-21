@@ -33,6 +33,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.models import Comic, Copy, ImportRow, ImportSession
 from app.services.csv_import import translate_format
 from app.services.fandoms import normalize as _normalize_fandom
+from app.services.series_links import set_primary_series
 
 
 @dataclass
@@ -156,6 +157,8 @@ async def _commit_row(
         variant=mapped.get("variant") or None,
     )
     session.add(comic)
+    await session.flush()
+    await set_primary_series(session, comic, comic.series_id)
     await session.commit()
     await session.refresh(comic)
 

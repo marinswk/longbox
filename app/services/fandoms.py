@@ -82,6 +82,7 @@ async def backfill_merge_duplicate_series() -> int:
     from sqlalchemy import update as sa_update, delete as sa_delete
     from app.models import Comic, Series
     from app.routers.add import _normalize_series_name
+    from app.services.series_merge import move_series_links
 
     async with SessionLocal() as session:
         all_series = (await session.exec(select(Series))).all()
@@ -123,6 +124,9 @@ async def backfill_merge_duplicate_series() -> int:
 
             # Reassign every comic + delete the loser rows.
             loser_ids = [l.id for l in losers]
+            await session.flush()
+            for loser_id in loser_ids:
+                await move_series_links(session, loser_id, canonical.id)
             await session.exec(
                 sa_update(Comic)
                 .where(Comic.series_id.in_(loser_ids))
@@ -553,7 +557,7 @@ async def backfill_comic_series_links() -> int:
             "INSERT OR IGNORE INTO comicseries "
             "  (comic_id, series_id, is_primary, created_at) "
             "SELECT id, series_id, 1, CURRENT_TIMESTAMP "
-            "FROM comic WHERE series_id IS NOT NULL"
+            "FROM comic WHERE series_id IN (SELECT id FROM series)"
         ))
         # Normalise: a row is primary iff it matches Comic.series_id.
         # The CASE wrapper avoids producing NULL when Comic.series_id

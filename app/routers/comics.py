@@ -7,8 +7,10 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.db import SessionLocal, get_session
-from app.models import Comic
+from app.models import Comic, Series
 from app.services import covers
+from app.services.comic_delete import delete_comics
+from app.services.series_links import set_primary_series
 
 router = APIRouter(prefix="/api/comics", tags=["comics"])
 
@@ -59,6 +61,11 @@ def _maybe_schedule_cover(tasks: BackgroundTasks, comic: Comic) -> None:
     tasks.add_task(_download_and_store_cover, comic.id, comic.cover_url_remote)
 
 
+async def _check_series(session: AsyncSession, series_id: Optional[int]) -> None:
+    if series_id is not None and await session.get(Series, series_id) is None:
+        raise HTTPException(status_code=422, detail="series not found")
+
+
 @router.get("")
 async def list_comics(
     session: SessionDep,
@@ -81,8 +88,11 @@ async def get_comic(comic_id: int, session: SessionDep) -> Comic:
 async def create_comic(
     payload: ComicCreate, session: SessionDep, background: BackgroundTasks
 ) -> Comic:
+    await _check_series(session, payload.series_id)
     comic = Comic(**payload.model_dump(exclude_unset=True))
     session.add(comic)
+    await session.flush()
+    await set_primary_series(session, comic, comic.series_id)
     await session.commit()
     await session.refresh(comic)
     _maybe_schedule_cover(background, comic)
@@ -96,8 +106,12 @@ async def update_comic(
     comic = await session.get(Comic, comic_id)
     if comic is None:
         raise HTTPException(status_code=404, detail="comic not found")
+    await _check_series(session, payload.series_id)
     previous_remote = comic.cover_url_remote
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    if "series_id" in changes:
+        await set_primary_series(session, comic, changes.pop("series_id"))
+    for field, value in changes.items():
         setattr(comic, field, value)
     comic.updated_at = datetime.now(UTC)
     session.add(comic)
@@ -132,5 +146,4 @@ async def delete_comic(comic_id: int, session: SessionDep) -> None:
     comic = await session.get(Comic, comic_id)
     if comic is None:
         raise HTTPException(status_code=404, detail="comic not found")
-    await session.delete(comic)
-    await session.commit()
+    await delete_comics(session, [comic_id])
