@@ -270,10 +270,6 @@ async def backfill_inferred_series_from_collected_issues() -> int:
     before the multi-series schema existed) auto-populates without
     forcing the user to hit a refresh button on every comic.
     """
-    # Late import to avoid the routers→services→routers cycle.
-    from app.routers.add import _attach_inferred_series
-
-    total = 0
     async with SessionLocal() as session:
         rows = (await session.exec(
             select(Comic.id)
@@ -285,6 +281,19 @@ async def backfill_inferred_series_from_collected_issues() -> int:
     # opens one internally — so a single misbehaving entry doesn't
     # roll back the whole backfill batch.
     from app.services import wookieepedia
+    from app.services.cache import stale_ok
+    # Background work: use cached pages even when expired, and pace the
+    # requests that are left, so a start can't flood Fandom or the DNS server.
+    with stale_ok():
+        async with wookieepedia.paced():
+            return await _infer_for(comic_ids)
+
+
+async def _infer_for(comic_ids: list[int]) -> int:
+    from app.routers.add import _attach_inferred_series
+    from app.services import wookieepedia
+
+    total = 0
     for n_done, cid in enumerate(comic_ids):
         if wookieepedia.is_throttled():
             # Fandom answered 429: stop instead of walking the rest of

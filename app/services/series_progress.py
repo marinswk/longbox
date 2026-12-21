@@ -20,7 +20,7 @@ Three match paths, tried in order per expected entry:
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 from sqlmodel import select
@@ -256,6 +256,8 @@ def match_owned(
 class Progress:
     owned: int
     total: int
+    # The expected titles nothing owned covers, in the series' order.
+    missing: list[str] = field(default_factory=list)
 
     @property
     def pct(self) -> int:
@@ -341,6 +343,7 @@ async def compute_progress(
         if not expected:
             continue
         comics = list(comics_by_series.get(series.id, {}).values())
-        _pairs, owned = match_owned(expected, comics, pool_index=pool_index)
-        out[series.id] = Progress(owned=owned, total=len(expected))
+        pairs, owned = match_owned(expected, comics, pool_index=pool_index)
+        missing = [p.title for p in pairs if not (p.direct or p.trade)]
+        out[series.id] = Progress(owned=owned, total=len(expected), missing=missing)
     return out

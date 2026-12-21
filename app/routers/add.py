@@ -538,6 +538,12 @@ async def _attach_inferred_series(comic_id: int) -> None:
             # canonical) still run so we don't drop useful state.
             if existing is None and guess_row is None and not issues:
                 continue
+            # Nor a new umbrella (One-shots / FCBD / Graphic Novels): the
+            # trade isn't linked to it (see below), so the row would stay
+            # empty, and come back on every start after a prune.
+            if (existing is None and guess_row is None
+                    and (canonical_article or "").startswith("Category:")):
+                continue
 
             if existing is None and guess_row is not None:
                 # Rename the guess row in place. Carries over all the

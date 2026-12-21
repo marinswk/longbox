@@ -22,9 +22,13 @@ MetadataCache (source="wookieepedia") so re-scans don't hammer Fandom.
 
 from __future__ import annotations
 
+import asyncio
 import re
 import time
-from typing import Any, Optional
+import weakref
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
+from typing import Any, AsyncIterator, Optional
 
 import httpx
 
@@ -565,10 +569,80 @@ def _note_throttle(retry_after: Optional[str]) -> None:
     _throttled_until = max(_throttled_until, time.monotonic() + wait)
 
 
-async def _api(client: httpx.AsyncClient, params: dict[str, Any]) -> dict[str, Any]:
+# One client for every Wookieepedia request, so connections are kept alive
+# and reused: a new client per request meant a new connection and a new DNS
+# lookup each time (Docker's resolver doesn't cache), hundreds a minute
+# during the start-up backfill. Made on first use; `aclose_client` runs when
+# the app stops. A client belongs to the event loop it was made in, so a new
+# loop (tests run many) gets its own.
+_client: Optional[httpx.AsyncClient] = None
+_client_loop: Optional["weakref.ref[asyncio.AbstractEventLoop]"] = None
+
+
+def _get_client() -> httpx.AsyncClient:
+    global _client, _client_loop
+    loop = asyncio.get_running_loop()
+    # A weak reference: a dead loop's address can be reused by the next one.
+    if _client is None or _client.is_closed or _client_loop is None or _client_loop() is not loop:
+        _client = httpx.AsyncClient(timeout=20.0)
+        _client_loop = weakref.ref(loop)
+    return _client
+
+
+async def aclose_client() -> None:
+    """Close the shared client (app shutdown)."""
+    global _client, _client_loop
+    client, loop_ref = _client, _client_loop
+    _client, _client_loop = None, None
+    # One made in another (by now closed) loop can't be closed from here.
+    if client is not None and not client.is_closed and loop_ref is not None \
+            and loop_ref() is asyncio.get_running_loop():
+        await client.aclose()
+
+
+# Pacing for background work: inside `paced()`, requests leave at most one
+# per PACED_INTERVAL seconds, so a start-up backfill can't burst however many
+# lookups it fans out. Requests a person waits for are not paced.
+PACED_INTERVAL = 0.25  # at most 240 requests a minute
+_paced: ContextVar[bool] = ContextVar("longbox_wookieepedia_paced", default=False)
+_pace_lock: Optional[asyncio.Lock] = None
+_pace_loop: Optional["weakref.ref[asyncio.AbstractEventLoop]"] = None
+_last_paced: float = 0.0
+
+
+@asynccontextmanager
+async def paced() -> AsyncIterator[None]:
+    token = _paced.set(True)
+    try:
+        yield
+    finally:
+        _paced.reset(token)
+
+
+async def _wait_for_pace() -> None:
+    global _pace_lock, _pace_loop, _last_paced
+    loop = asyncio.get_running_loop()
+    if _pace_lock is None or _pace_loop is None or _pace_loop() is not loop:
+        _pace_lock, _pace_loop = asyncio.Lock(), weakref.ref(loop)
+    async with _pace_lock:
+        wait = _last_paced + PACED_INTERVAL - time.monotonic()
+        if wait > 0:
+            await asyncio.sleep(wait)
+        _last_paced = time.monotonic()
+
+
+async def _api(
+    client: httpx.AsyncClient, params: dict[str, Any], *, timeout: float = 10.0,
+) -> dict[str, Any]:
     if is_throttled():
         raise UpstreamRateLimit(SOURCE, "Fandom is throttling requests")
-    r = await client.get(API_URL, params={**params, "format": "json"}, headers=_headers())
+    if _paced.get():
+        await _wait_for_pace()
+        if is_throttled():  # a 429 may have come in while waiting
+            raise UpstreamRateLimit(SOURCE, "Fandom is throttling requests")
+    r = await client.get(
+        API_URL, params={**params, "format": "json"}, headers=_headers(), timeout=timeout,
+    )
     if r.status_code == 429:
         _note_throttle(r.headers.get("Retry-After"))
         raise UpstreamRateLimit(SOURCE, "Fandom is throttling requests")
@@ -588,32 +662,31 @@ async def list_category_members(
     """
     titles: list[str] = []
     cont: Optional[str] = None
-    async with httpx.AsyncClient(timeout=20.0) as client:
-        while True:
-            params: dict[str, Any] = {
-                "action": "query", "list": "categorymembers",
-                "cmtitle": category, "cmlimit": 500, "cmtype": member_type,
-            }
-            if cont:
-                params["cmcontinue"] = cont
-            payload = await _api(client, params)
-            for m in payload.get("query", {}).get("categorymembers", []):
-                t = m.get("title")
-                if t:
-                    titles.append(t)
-            cont = payload.get("continue", {}).get("cmcontinue")
-            if not cont:
-                break
+    client = _get_client()
+    while True:
+        params: dict[str, Any] = {
+            "action": "query", "list": "categorymembers",
+            "cmtitle": category, "cmlimit": 500, "cmtype": member_type,
+        }
+        if cont:
+            params["cmcontinue"] = cont
+        payload = await _api(client, params, timeout=20.0)
+        for m in payload.get("query", {}).get("categorymembers", []):
+            t = m.get("title")
+            if t:
+                titles.append(t)
+        cont = payload.get("continue", {}).get("cmcontinue")
+        if not cont:
+            break
     return titles
 
 
 async def _search_titles(query: str, limit: int = SEARCH_LIMIT) -> list[dict[str, Any]]:
     async def fetch() -> dict[str, Any]:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            return await _api(client, {
-                "action": "query", "list": "search",
-                "srsearch": query, "srlimit": limit,
-            })
+        return await _api(_get_client(), {
+            "action": "query", "list": "search",
+            "srsearch": query, "srlimit": limit,
+        })
     # Cache key includes the limit so a wider text search doesn't return
     # the cached 5-row identifier search.
     payload = await get_or_set(source=SOURCE, key=f"search:{limit}:{query}", fetch=fetch)
@@ -622,22 +695,20 @@ async def _search_titles(query: str, limit: int = SEARCH_LIMIT) -> list[dict[str
 
 async def _parse_page(title: str) -> Optional[dict[str, Any]]:
     async def fetch() -> dict[str, Any]:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            return await _api(client, {
-                "action": "parse", "page": title, "prop": "wikitext",
-                "redirects": 1,
-            })
+        return await _api(_get_client(), {
+            "action": "parse", "page": title, "prop": "wikitext",
+            "redirects": 1,
+        })
     payload = await get_or_set(source=SOURCE, key=f"page:{title}", fetch=fetch)
     return payload.get("parse")
 
 
 async def _resolve_image_url(filename: str) -> Optional[str]:
     async def fetch() -> dict[str, Any]:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            return await _api(client, {
-                "action": "query", "titles": f"File:{filename}",
-                "prop": "imageinfo", "iiprop": "url",
-            })
+        return await _api(_get_client(), {
+            "action": "query", "titles": f"File:{filename}",
+            "prop": "imageinfo", "iiprop": "url",
+        })
     payload = await get_or_set(source=SOURCE, key=f"image:{filename}", fetch=fetch)
     pages = (payload.get("query") or {}).get("pages") or {}
     for _, page in pages.items():

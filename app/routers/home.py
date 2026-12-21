@@ -22,7 +22,8 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.db import get_session
 from app.models import Comic, ComicCreator, Creator, Publisher, Series
-from app.services.series_progress import compute_progress
+from app.services.series_progress import compute_progress, parse_expected
+from app.services.series_shelf import Labels
 from app.templating import templates
 
 router = APIRouter(tags=["home"])
@@ -75,9 +76,9 @@ async def index(request: Request, session: SessionDep) -> HTMLResponse:
         for (comic, ser, pub) in recent_rows
     ]
 
-    # Series-progress highlights: only series with a refreshed issue list,
-    # ranked by % complete (highest first), with a tie-break on owned-count
-    # so a 100%-of-3 series doesn't outrank a 95%-of-100 series visually.
+    # Closest to finishing: series with an issue list that you've started
+    # but not completed, fewest missing first (then the furthest along), so
+    # the list says what to look for next. Finished series are only counted.
     series_with_lists = (
         await session.exec(
             select(Series).where(Series.expected_issues.is_not(None))
@@ -85,13 +86,24 @@ async def index(request: Request, session: SessionDep) -> HTMLResponse:
     ).all()
     progress = await compute_progress(session, [s.id for s in series_with_lists])
     progress_rows = []
+    complete_count = 0
     for s in series_with_lists:
         p = progress.get(s.id)
         if p is None or p.total == 0:
             continue
-        progress_rows.append({"series": s, "progress": p})
-    progress_rows.sort(key=lambda r: (-r["progress"].pct, -r["progress"].total))
+        if p.is_complete:
+            complete_count += 1
+        elif p.owned > 0:
+            progress_rows.append({"series": s, "progress": p})
+    progress_rows.sort(key=lambda r: (
+        r["progress"].total - r["progress"].owned, -r["progress"].pct, r["series"].name.lower(),
+    ))
     progress_rows = progress_rows[:PROGRESS_LIMIT]
+    for row in progress_rows:
+        labels = Labels(parse_expected(row["series"]), row["series"].name)
+        missing = row["progress"].missing
+        missing.sort(key=lambda title: labels.number(title) is None)
+        row["missing_text"] = labels.join(missing)
 
     # Top-N creators by distinct-comics-credited. Roles are ignored — a
     # writer who's also drawn an issue is still one credit.
@@ -121,6 +133,7 @@ async def index(request: Request, session: SessionDep) -> HTMLResponse:
             },
             "recent": recent,
             "progress_rows": progress_rows,
+            "complete_count": complete_count,
             "top_creators": top_creators,
         },
     )

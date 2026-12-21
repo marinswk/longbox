@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import html
 import re
 from types import SimpleNamespace
@@ -124,3 +125,52 @@ def test_style_and_scripts_are_served_with_the_version():
     with _client() as client:
         for path in re.findall(r'(?:src|href)="(/static/[^"]+\?v=[^"]+)"', client.get("/").text):
             assert client.get(path).status_code == 200, path
+
+
+def test_home_lists_the_series_closest_to_finishing(tmp_path):
+    """Home names started series by how few issues are left, says which,
+    and only counts the finished ones."""
+    from sqlalchemy.ext.asyncio import create_async_engine
+    from sqlmodel import SQLModel
+    from sqlmodel.ext.asyncio.session import AsyncSession
+
+    from app.db import get_session
+    from app.models import Comic, Series
+
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'home.db'}")
+
+    def issues(name: str, n: int) -> str:
+        return "\n".join(f"{name} {i}" for i in range(1, n + 1))
+
+    async def seed():
+        async with engine.begin() as conn:
+            await conn.run_sync(SQLModel.metadata.create_all)
+        async with AsyncSession(engine) as s:
+            owned = {"Near Run": [1, 2, 3], "Far Run": [1], "Done Run": [1, 2], "Untouched Run": []}
+            sizes = {"Near Run": 5, "Far Run": 10, "Done Run": 2, "Untouched Run": 4}
+            for name, have in owned.items():
+                series = Series(name=name, expected_issues=issues(name, sizes[name]))
+                s.add(series)
+                await s.flush()
+                for i in have:
+                    s.add(Comic(title=f"{name} {i}", issue_number=str(i), series_id=series.id))
+            await s.commit()
+
+    async def session_override():
+        async with AsyncSession(engine) as session:
+            yield session
+
+    asyncio.run(seed())
+    app = create_app()
+    app.dependency_overrides[get_session] = session_override
+    with TestClient(app) as client:
+        page = client.get("/").text
+    asyncio.run(engine.dispose())
+
+    assert "Closest to finishing" in page
+    page = page[page.index("Closest to finishing"):page.index("</section>", page.index("Closest to finishing"))]
+    assert page.index("Near Run") < page.index("Far Run")  # 2 to go before 9
+    assert "2 to go" in page and "missing 4–5" in page and "missing 2–10" in page
+    assert "9 to go" in page
+    assert "1 complete" in page and 'href="/series?status=complete"' in page
+    assert "Done Run" not in page and "Untouched Run" not in page
