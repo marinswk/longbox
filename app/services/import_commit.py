@@ -23,8 +23,9 @@ Behaviors of note:
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Optional
 
 from fastapi import BackgroundTasks
@@ -32,6 +33,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.models import Comic, Copy, ImportRow, ImportSession
 from app.services.csv_import import translate_format
+from app.services.dates import parse_date
 from app.services.fandoms import normalize as _normalize_fandom
 from app.services.series_links import set_primary_series
 
@@ -46,18 +48,14 @@ class CommitSummary:
 
 
 def _date_from_year(year_str: str | None):
-    """If the CSV gave us only a year (or "2015 (2nd print)"), build a
-    Jan-1 cover_date so the year survives. Returns None on parse failure."""
-    if not year_str:
-        return None
-    digits = "".join(ch for ch in year_str if ch.isdigit())[:4]
-    if len(digits) != 4:
-        return None
-    try:
-        from datetime import date
-        return date(int(digits), 1, 1)
-    except (TypeError, ValueError):
-        return None
+    """The CSV's year column: a full date, "July 2015", a bare year or
+    "2015 (2nd print)". Without a month it becomes January 1st, so the
+    year survives. Returns None when there's no year in it."""
+    parsed = parse_date(year_str)
+    if parsed is not None:
+        return parsed
+    match = re.search(r"(?<!\d)[12]\d{3}(?!\d)", year_str or "")
+    return date(int(match.group()), 1, 1) if match else None
 
 
 def _mapped(raw: dict, column_map: dict) -> dict:
@@ -119,9 +117,7 @@ async def _commit_row(
     fmt = (candidate.format if candidate else None) or translate_format(mapped.get("format"))
     cover_date = None
     if candidate and candidate.cover_date:
-        # Re-use add's parser via Comic.cover_date typed assignment below.
-        from app.routers.detail import _parse_date as _pd
-        cover_date = _pd(candidate.cover_date)
+        cover_date = parse_date(candidate.cover_date)
     if cover_date is None:
         cover_date = _date_from_year(mapped.get("year"))
 

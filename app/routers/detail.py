@@ -14,7 +14,7 @@ comic) use HX-Redirect so the browser navigates away.
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -28,6 +28,7 @@ from fastapi import (
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.services import covers
+from app.services.dates import parse_date
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import or_
 from sqlmodel import select
@@ -48,6 +49,7 @@ from app.models import (
 )
 from app.routers.add import (
     _backfill_metadata,
+    _download_and_store_cover,
     _ensure_tag,
     _persist_arcs,
     _persist_creators,
@@ -106,17 +108,6 @@ APP_DIR = Path(__file__).resolve().parents[1]
 templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
-
-
-def _parse_date(value: Optional[str]) -> Optional[date]:
-    if not value:
-        return None
-    for fmt in ("%Y-%m-%d", "%Y"):
-        try:
-            return datetime.strptime(value, fmt).date()
-        except ValueError:
-            continue
-    return None
 
 
 def _parse_float(value: Optional[str]) -> Optional[float]:
@@ -281,6 +272,7 @@ async def comic_edit(
     comic_id: int,
     request: Request,
     session: SessionDep,
+    background: BackgroundTasks,
     title: str = Form(""),
     issue_number: str = Form(""),
     variant: str = Form(""),
@@ -309,11 +301,16 @@ async def comic_edit(
     comic.title = title or None
     comic.issue_number = issue_number or None
     comic.variant = variant or None
-    comic.cover_date = _parse_date(cover_date)
+    comic.cover_date = parse_date(cover_date)
     comic.page_count = _parse_int(page_count)
     comic.isbn_10 = isbn_10 or None
     comic.isbn_13 = isbn_13 or None
     comic.upc = upc or None
+    if cover_url_remote and cover_url_remote != comic.cover_url_remote:
+        # The local file shows the old image: drop it, so the new URL
+        # displays right away, and fetch a fresh copy.
+        comic.cover_url_local = None
+        background.add_task(_download_and_store_cover, comic_id, cover_url_remote)
     comic.cover_url_remote = cover_url_remote or None
     comic.description = description or None
     comic.cover_price_eur = _parse_float(cover_price_eur)
@@ -575,7 +572,7 @@ async def add_copy(
         condition=condition or None,
         storage_location=storage_location or None,
         price_paid_eur=_parse_float(price_paid_eur),
-        purchase_date=_parse_date(purchase_date),
+        purchase_date=parse_date(purchase_date),
         read_status=read_status or None,
         notes=notes or None,
         variant_name=v_name,
@@ -609,9 +606,9 @@ async def edit_copy(
     copy.condition = condition or None
     copy.storage_location = storage_location or None
     copy.price_paid_eur = _parse_float(price_paid_eur)
-    copy.purchase_date = _parse_date(purchase_date)
+    copy.purchase_date = parse_date(purchase_date)
     copy.read_status = read_status or None
-    copy.date_read = _parse_date(date_read)
+    copy.date_read = parse_date(date_read)
     copy.notes = notes or None
     # Only touch variant fields when the form actually sent a choice
     # (the edit form may have been submitted before variant UI rolled

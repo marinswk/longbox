@@ -38,6 +38,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.db import get_session
 from app.models import Comic, ComicContainment, Copy
 from app.services import wookieepedia
+from app.services.dates import parse_date
 
 router = APIRouter(tags=["containment"])
 
@@ -107,12 +108,11 @@ async def _create_stub_from_wookieepedia(
         session, cand.series, publisher_row.id if publisher_row else None,
     )
 
-    from app.routers.add import _parse_date  # late import to avoid cycle
     stub = Comic(
         series_id=series_row.id if series_row else None,
         title=cand.title,
         issue_number=cand.issue_number,
-        cover_date=_parse_date(cand.cover_date),
+        cover_date=parse_date(cand.cover_date),
         page_count=cand.page_count,
         isbn_10=cand.isbn_10,
         isbn_13=cand.isbn_13,

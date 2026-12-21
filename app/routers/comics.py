@@ -45,7 +45,8 @@ async def _download_and_store_cover(comic_id: int, remote_url: str) -> None:
         return
     async with SessionLocal() as session:
         comic = await session.get(Comic, comic_id)
-        if comic is None:
+        # Gone, or pointed at another cover while this one downloaded.
+        if comic is None or comic.cover_url_remote != remote_url:
             return
         comic.cover_url_local = local_url
         comic.updated_at = datetime.now(UTC)
@@ -113,12 +114,16 @@ async def update_comic(
         await set_primary_series(session, comic, changes.pop("series_id"))
     for field, value in changes.items():
         setattr(comic, field, value)
+    # The local file shows the old image; an explicit new one stays.
+    if (
+        comic.cover_url_remote and comic.cover_url_remote != previous_remote
+        and "cover_url_local" not in changes
+    ):
+        comic.cover_url_local = None
     comic.updated_at = datetime.now(UTC)
     session.add(comic)
     await session.commit()
     await session.refresh(comic)
-    if comic.cover_url_remote and comic.cover_url_remote != previous_remote:
-        comic.cover_url_local = None
     _maybe_schedule_cover(background, comic)
     return comic
 
