@@ -101,7 +101,7 @@
         </div>
         <p class="mt-1 truncate text-xs font-semibold"
            title="{{ comic.title or (it.series.name if it.series else '(untitled)') }}">
-          {{ comic.title or it.series.name if it.series else '(untitled)' }}
+          {{ comic.title or (it.series.name if it.series else '(untitled)') }}
         </p>
         {% if it.series %}
           <p class="truncate text-[11px] text-gray-600">{{ it.series.name }}</p>

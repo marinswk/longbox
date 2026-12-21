@@ -52,9 +52,10 @@ async def index(request: Request, session: SessionDep) -> HTMLResponse:
              "recent": [], "progress_rows": []},
         )
 
+    # Every series, as on /series and /stats: a comic can belong to more
+    # than its primary one.
     total_series = int((await session.exec(
-        select(func.count(func.distinct(Comic.series_id)))
-        .where(Comic.series_id.is_not(None))
+        select(func.count(Series.id))
     )).one() or 0)
     total_publishers = int((await session.exec(
         select(func.count(func.distinct(Series.publisher_id)))

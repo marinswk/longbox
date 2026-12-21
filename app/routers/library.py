@@ -21,10 +21,12 @@ from pathlib import Path
 from typing import Annotated, Optional
 
 from datetime import UTC, datetime
+from urllib.parse import urlencode
+
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import extract, func, or_
+from sqlalchemy import Float, case, cast, extract, func, or_
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -54,6 +56,17 @@ SORT_VALUES = {
     "cover_date_desc",
     "series_asc",       # by series name, then issue_number for stable order
 }
+
+
+def _issue_order() -> list:
+    """Issue numbers are text ("10", "1.5", "Annual 1"). Order the
+    numeric ones by value, then the others by name, then the unset."""
+    number = Comic.issue_number
+    return [
+        case((number.is_(None), 2), (number.op("GLOB")("[0-9]*"), 0), else_=1),
+        cast(number, Float),
+        number,
+    ]
 
 
 def _drop_empty(values: list[str]) -> list[str]:
@@ -266,7 +279,7 @@ async def _query_page(
         "cover_date_asc":  [Comic.cover_date.asc().nullslast(), Comic.id.desc()],
         "cover_date_desc": [Comic.cover_date.desc().nullslast(), Comic.id.desc()],
         "series_asc":      [Series.name.asc().nullslast(),
-                            Comic.issue_number.asc().nullslast(),
+                            *_issue_order(),
                             Comic.id.desc()],
     }
     order_clauses = sort_clauses_map.get(sort, sort_clauses_map["added_desc"])
@@ -341,8 +354,22 @@ def _grid_context(
     read_statuses=(),
     storages=(),
     fandoms=(),
+    include_tracked: bool = False,
+    sort: str = "added_desc",
 ) -> dict:
+    # Everything but the page number, for the Prev / Next links.
+    page_query = urlencode({
+        "publisher": publishers, "series": series_names, "year": years,
+        "tag": tag_names, "format": formats, "canon": canons, "era": eras,
+        "arc": arcs, "read_status": read_statuses, "storage": storages,
+        "fandom": fandoms, "q": [q] if q else [], "group": group,
+        "sort": sort, "tracked": ["1"] if include_tracked else [],
+        "page_size": page_size,
+    }, doseq=True)
     return {
+        "include_tracked": include_tracked,
+        "sort": sort,
+        "page_query": page_query,
         "groups": _group_items(items, group),
         "total": total,
         "page": page,
@@ -435,9 +462,8 @@ async def library_page(
         tag_names=tag, q=q, group=group, facets=facets,
         formats=format, canons=canon, eras=era, arcs=arc,
         read_statuses=read_status, storages=storage, fandoms=fandom,
+        include_tracked=include_tracked, sort=sort,
     )
-    ctx["include_tracked"] = include_tracked
-    ctx["sort"] = sort
     return templates.TemplateResponse(request, "library.html", ctx)
 
 
@@ -503,6 +529,7 @@ async def library_grid(
         tag_names=tag, q=q, group=group,
         formats=format, canons=canon, eras=era, arcs=arc,
         read_statuses=read_status, storages=storage, fandoms=fandom,
+        include_tracked=include_tracked, sort=sort,
         facets={"publishers": [], "series": [], "years": [], "tags": [],
                 "formats": [], "canons": [], "eras": [], "arcs": [],
                 "read_statuses": [], "storages": [], "fandoms": []},

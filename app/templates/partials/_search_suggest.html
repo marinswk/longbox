@@ -6,7 +6,7 @@
       <a href="/comic/{{ comic.id }}" class="flex items-center gap-2 px-3 py-2 hover:bg-crawl-light/30">
         <span class="min-w-0 flex-1">
           <span class="block truncate font-semibold" title="{{ comic.title or (it.series.name if it.series else '(untitled)') }}">
-            {{ comic.title or it.series.name if it.series else '(untitled)' }}{% if comic.issue_number %} #{{ comic.issue_number }}{% endif %}
+            {{ comic.title or (it.series.name if it.series else '(untitled)') }}{% if comic.issue_number %} #{{ comic.issue_number }}{% endif %}
           </span>
           {% if it.series and it.series.name != comic.title %}
             <span class="block truncate text-xs text-gray-600">{{ it.series.name }}</span>
