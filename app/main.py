@@ -49,9 +49,10 @@ async def lifespan(_app: FastAPI):
     # upstream lookups so `is_configured()` reflects saved keys.
     from app.services.app_settings import hydrate_credentials
     await hydrate_credentials()
-    # Sweep stale metadata-cache rows on every cold start. Cheap (single
+    # Sweep very old metadata-cache rows on every cold start. Cheap (single
     # indexed DELETE) and keeps the table from growing unbounded across
-    # months of upstream lookups.
+    # months of upstream lookups. Rows that only just expired stay: the
+    # Wookieepedia backfill below still uses them.
     await prune_expired()
     # Make sure existing Wookieepedia-sourced comics carry a fandom even if
     # they were saved before the fandom-on-Comic schema landed. Idempotent.

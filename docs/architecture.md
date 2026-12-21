@@ -197,7 +197,7 @@ In order, every cold start runs:
 ```python
 await run_migrations()                              # Alembic
 await hydrate_credentials()                         # DB→runtime source creds (fallback env)
-await prune_expired()                               # MetadataCache TTL sweep
+await prune_expired()                               # MetadataCache rows older than 180 days
 await backfill_wookieepedia_fandom()                # legacy SW comics → fandom
 await backfill_normalize_format()                   # lowercase Comic.format
 await backfill_splice_year_in_comic_titles()        # "Revelations 1" → "Revelations (2022) 1"
@@ -220,7 +220,11 @@ minutes: it runs after start-up (`STARTUP_BACKFILLS_IN_BACKGROUND`, default
 true; the tests set it false) and the app answers meanwhile. When Fandom
 answers 429, `wookieepedia._api` starts a cool-down (`Retry-After`, else 60 s,
 at most 15 minutes) in which calls fail fast without a request, and the
-inference backfill stops; the next start continues.
+inference backfill stops; the next start continues. The inference backfill
+runs inside `wookieepedia.paced()` (at most one request every 0.25 s) and
+`cache.stale_ok()` (expired cache rows are used as they are), so a start
+doesn't re-download the library's pages when many expire together. All
+Wookieepedia requests share one kept-alive client.
 
 ## Migrations
 
