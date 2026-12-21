@@ -196,7 +196,7 @@ self.addEventListener("fetch", (event) => {
 
   // Cover images are immutable per URL once they exist locally.
   // Cache-first wins for read latency and works offline.
-  if (url.pathname.startsWith("/covers/")) {
+  if (url.pathname.startsWith("/covers/") || url.pathname.startsWith("/thumbs/")) {
     event.respondWith(
       caches.match(req).then((hit) =>
         hit ||

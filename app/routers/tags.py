@@ -10,12 +10,10 @@ swaps just that block on each change.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import func
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -23,11 +21,9 @@ from urllib.parse import quote
 
 from app.db import get_session
 from app.models import Comic, ComicTag, Tag
+from app.templating import templates
 
 router = APIRouter(tags=["tags"])
-
-APP_DIR = Path(__file__).resolve().parents[1]
-templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 

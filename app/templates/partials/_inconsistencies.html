@@ -24,7 +24,7 @@
     {% set cover = comic.cover_url_local or comic.cover_url_remote %}
     <li class="flex items-start gap-3 rounded-xl border-2 border-black bg-white p-3">
       {% if cover %}
-        <img src="{{ cover }}" alt="" loading="lazy"
+        <img src="{{ cover|thumb(160) }}" alt="" loading="lazy"
              class="h-20 w-14 flex-none rounded border-2 border-black object-cover" />
       {% else %}
         <div class="h-20 w-14 flex-none rounded border-2 border-black bg-gray-100"></div>

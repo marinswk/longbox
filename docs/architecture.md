@@ -69,6 +69,7 @@ app/
 │   ├── candidate_merge.py       merge OL + Google Books records per ISBN
 │   ├── series_naming.py         shared volume-marker / series-name derivation
 │   ├── covers.py                cover image download + on-disk storage
+│   ├── thumbs.py                small cover versions, made on first use
 │   ├── dates.py                 parse_date ("2015", "July 2015", "2015-07-04", …)
 │   ├── isbn.py                  ISBN-10 / 13 checks + conversion for duplicate matching
 │   ├── csv_import.py            CSV parser + autosuggest matcher + translate_format

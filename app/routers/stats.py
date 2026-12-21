@@ -15,12 +15,10 @@ Sections (top to bottom):
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import func
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -28,11 +26,9 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.db import get_session
 from app.models import Comic, ComicTag, Copy, Series
 from app.services.series_progress import compute_progress
+from app.templating import templates
 
 router = APIRouter(tags=["stats"])
-
-APP_DIR = Path(__file__).resolve().parents[1]
-templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 

@@ -11,12 +11,10 @@ background; `POST /missing/refresh` rebuilds it on demand.
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -25,11 +23,9 @@ from app.models import Comic
 from app.services.canon_index import (
     compute_missing, get_canon_index, get_progress, start_crawl,
 )
+from app.templating import templates
 
 router = APIRouter(tags=["missing"])
-
-APP_DIR = Path(__file__).resolve().parents[1]
-templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 

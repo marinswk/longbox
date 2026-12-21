@@ -12,23 +12,19 @@ with a link to the library so users know how to mark something read.
 from __future__ import annotations
 
 from collections import OrderedDict
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import desc
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.db import get_session
 from app.models import Comic, Copy, Series
+from app.templating import templates
 
 router = APIRouter(tags=["reading-log"])
-
-APP_DIR = Path(__file__).resolve().parents[1]
-templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 

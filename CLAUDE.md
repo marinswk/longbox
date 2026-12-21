@@ -219,6 +219,13 @@ truth for this.
   Always clear `cover_url_local` when changing `cover_url_remote` so
   the new image renders immediately, before the background download
   finishes. Pattern lives in `apply_repick` + `_backfill_metadata`.
+- **Show covers through the `thumb` filter** (`{{ cover|thumb }}`, or
+  `thumb(160)` / `thumb(800)`): originals are often 2000x3000 scans.
+  `/thumbs/...` files are made on first use in `<data_dir>/thumbs`, a cache
+  that isn't in the backup. The filter lives in `app/templating.py`; import
+  `templates` from there in every router.
+- **`match_owned` for many series**: build the library's title index once
+  (`_index_titles`) and pass it in, as `compute_progress` does.
 - **Format / fandom normalization.** Always lowercase + collapse
   whitespace at write time via `translate_format()` /
   `app.services.fandoms.normalize()`. Title-case at display only.

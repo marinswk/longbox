@@ -70,7 +70,7 @@
          title="{{ c.title or '(untitled)' }}{% if c.issue_number %} #{{ c.issue_number }}{% endif %}">
         <div class="aspect-[2/3] w-full overflow-hidden rounded border-2 border-black bg-gray-100">
           {% if cover %}
-            <img src="{{ cover }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+            <img src="{{ cover|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />
           {% else %}
             <div class="flex h-full items-center justify-center text-[10px] text-gray-500">no cover</div>
           {% endif %}
@@ -157,7 +157,7 @@
     <li>
       <a href="/comic/{{ c.id }}" class="block panel rounded-2xl p-2 transition hover:-translate-y-0.5">
         <div class="aspect-[2/3] w-full overflow-hidden rounded border-2 border-black bg-gray-100">
-          {% if cover %}<img src="{{ cover }}" alt="" loading="lazy" class="h-full w-full object-cover" />{% endif %}
+          {% if cover %}<img src="{{ cover|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />{% endif %}
         </div>
         <p class="mt-1 truncate text-xs font-semibold" title="{{ c.title or '(untitled)' }}">
           {{ c.title or '(untitled)' }}{% if c.issue_number %} #{{ c.issue_number }}{% endif %}

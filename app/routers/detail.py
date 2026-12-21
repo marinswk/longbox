@@ -15,7 +15,6 @@ comic) use HX-Redirect so the browser navigates away.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Annotated, Optional
 
 import hashlib
@@ -29,7 +28,6 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.services import covers
 from app.services.dates import parse_date
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import or_
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -55,6 +53,7 @@ from app.routers.add import (
     _persist_creators,
     _refetch_candidate,
 )
+from app.templating import templates
 
 
 _PAREN_RE = re.compile(r"\s*\([^)]*\)\s*$")
@@ -103,9 +102,6 @@ async def _autotag_from_candidate(session: AsyncSession, comic_id: int, candidat
     return max(0, after - before)
 
 router = APIRouter(tags=["detail"])
-
-APP_DIR = Path(__file__).resolve().parents[1]
-templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
