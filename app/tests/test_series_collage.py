@@ -59,7 +59,7 @@ def test_collage_section_renders_owned_covers():
 
         sid = _series_id("Coll Series")
         page = client.get(f"/series/{sid}").text
-        assert "COVERS" in page
+        assert '<li class="tile">' in page
         assert "https://example.com/a.jpg" in page
         assert "https://example.com/b.jpg" in page
         # Each tile is a link to the comic.
@@ -78,5 +78,5 @@ def test_collage_section_hidden_when_no_owned_comics():
         sid = _series_id("Sole Series")
         page = client.get(f"/series/{sid}").text
         # Sanity: the comic IS shown in the collage.
-        assert "COVERS" in page
+        assert '<li class="tile">' in page
         assert f'href="/comic/{cid}"' in page

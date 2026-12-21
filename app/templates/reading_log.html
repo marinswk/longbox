@@ -2,7 +2,7 @@
 {% block title %}Reading log — Longbox{% endblock %}
 {% block content %}
 
-<h2 class="font-display text-3xl tracking-wide">READING LOG</h2>
+<h1>Reading log</h1>
 <p class="mt-1 text-sm text-gray-600">
   {% if total %}
     {{ total }} read{{ '' if total == 1 else 's' }} recorded, newest first.
@@ -25,7 +25,7 @@
 {% for m in months %}
 <section class="panel mt-6 rounded-3xl p-6">
   <div class="flex items-baseline justify-between">
-    <h3 class="font-display text-2xl tracking-wide">{{ m.key }}</h3>
+    <h3 class="font-display text-2xl">{{ m.key }}</h3>
     <p class="text-xs text-gray-500">{{ m.count }} read{{ '' if m.count == 1 else 's' }}</p>
   </div>
   <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
@@ -33,7 +33,7 @@
     {% set comic = it.comic %}
     {% set cover = comic.cover_url_local or comic.cover_url_remote %}
     <li>
-      <a href="/comic/{{ comic.id }}" class="block panel rounded-2xl p-2 transition hover:-translate-y-0.5">
+      <a href="/comic/{{ comic.id }}" class="block panel rounded-2xl p-2 transition">
         <div class="aspect-[2/3] w-full overflow-hidden rounded border-2 border-black bg-gray-100">
           {% if cover %}
             <img src="{{ cover|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />
@@ -44,9 +44,9 @@
           {{ comic.title or (it.series.name if it.series else '(untitled)') }}
         </p>
         {% if it.series %}
-          <p class="truncate text-[11px] text-gray-600">{{ it.series.name }}</p>
+          <p class="truncate text-xs text-gray-600">{{ it.series.name }}</p>
         {% endif %}
-        <p class="mt-1 text-[11px] text-gray-500">
+        <p class="mt-1 text-xs text-gray-500">
           read {{ it.copy.date_read }}
         </p>
       </a>

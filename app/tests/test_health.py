@@ -21,9 +21,8 @@ def test_index_renders_landing_for_empty_library():
     with _client() as client:
         r = client.get("/")
         assert r.status_code == 200
-        assert "bg-ink" in r.text
-        assert "text-crawl" in r.text
-        assert "LONGBOX" in r.text
+        assert "Longbox" in r.text
+        assert "Your longbox is empty" in r.text
 
 
 def test_index_loaded_state_shows_counts_and_recent():
@@ -40,7 +39,7 @@ def test_index_loaded_state_shows_counts_and_recent():
         r = client.get("/")
         assert r.status_code == 200
         # Loaded state markers.
-        assert "RECENT ADDITIONS" in r.text
+        assert "Recently added" in r.text
         assert "Home Page Test #1" in r.text
         # The empty-state copy is gone.
-        assert "Time to scan" not in r.text
+        assert "Your longbox is empty" not in r.text

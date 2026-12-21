@@ -45,7 +45,7 @@ def test_series_index_renders_with_series_card_per_row():
         # doesn't push them past the page-size cap.
         r = client.get("/series", params={"q": "SI Series"})
         assert r.status_code == 200
-        assert "YOUR SERIES" in r.text
+        assert "<h1>Series</h1>" in r.text
         sid_a = _series_id_by_name("SI Series A")
         sid_b = _series_id_by_name("SI Series B")
         assert f'href="/series/{sid_a}"' in r.text

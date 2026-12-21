@@ -64,7 +64,7 @@ def test_repick_page_renders_with_seeded_candidates(monkeypatch):
                     series="RP Series")
         r = client.get(f"/comic/{cid}/repick")
         assert r.status_code == 200
-        assert "RE-PICK SOURCE MATCH" in r.text
+        assert "Pick a different match" in r.text
         assert "Auto Hit" in r.text
 
 

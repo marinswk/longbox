@@ -108,7 +108,7 @@ def test_edit_form_includes_picker_widget():
         page = client.get(f"/comic/{cid}/edit").text
         assert 'name="fandom"' in page
         assert 'name="fandom_new"' in page
-        assert "FANDOM" in page
+        assert "Fandom" in page
 
 
 # ── library filter ─────────────────────────────────────────────────────
@@ -144,7 +144,7 @@ def test_stats_donut_renders_for_populated_fandom():
         page = client.get("/stats").text
         assert "id=\"chart-fandom\"" in page
         # The donut click handler must wire to the fandom param.
-        assert "donut('chart-fandom'" in page and "'fandom')" in page
+        assert 'href="/library?fandom=' in page
 
 
 # ── /api/comics ────────────────────────────────────────────────────────

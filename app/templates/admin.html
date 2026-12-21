@@ -3,8 +3,8 @@
 {% block content %}
 
 <div class="flex flex-wrap items-baseline justify-between gap-2">
-  <h2 class="font-display text-3xl tracking-wide">ADMIN</h2>
-  <span class="rounded-full border-2 border-black bg-crawl px-3 py-0.5 text-xs font-bold shadow-[2px_2px_0_0_#000]"
+  <h1>Settings</h1>
+  <span class="rounded-full border-2 border-black bg-crawl px-3 py-0.5 text-xs font-bold"
         title="Deployed application version">
     Longbox v{{ app_version }}
   </span>
@@ -27,17 +27,17 @@
 {# ───────────────────  Sub-nav (anchor pills)  ─────────────────── #}
 <nav class="sticky top-2 z-10 mt-4 -mx-1 flex flex-wrap gap-2 px-1">
   {% set sub_nav = [
-    ('#sources', '🔌 Sources'),
-    ('#backup',  '📦 Backup'),
-    ('#restore', '⏪ Restore'),
-    ('#export',  '📤 Export'),
-    ('#import',  '📥 Import'),
-    ('#cleanup', '🧹 Cleanup'),
-    ('#danger',  '☢ Danger zone'),
+    ('#sources', 'Sources'),
+    ('#backup',  'Backup'),
+    ('#restore', 'Restore'),
+    ('#export',  'Export'),
+    ('#import',  'Import'),
+    ('#cleanup', 'Cleanup'),
+    ('#danger',  'Danger zone'),
   ] %}
   {% for href, label in sub_nav %}
     <a href="{{ href }}"
-       class="inline-flex min-h-11 items-center rounded-full border-2 border-black bg-white px-4 py-1.5 text-xs font-semibold shadow-[2px_2px_0_0_#000] transition hover:-translate-y-0.5 hover:bg-crawl-light/60 sm:min-h-0 sm:py-1">
+       class="inline-flex min-h-11 items-center rounded-full border-2 border-black bg-white px-4 py-1.5 text-xs font-semibold transition hover:bg-crawl-light/60 sm:min-h-0 sm:py-1">
       {{ label }}
     </a>
   {% endfor %}
@@ -45,7 +45,7 @@
 
 {# ───────────────────────  SOURCES / API KEYS  ─────────────────────── #}
 <section id="sources" class="panel mt-6 scroll-mt-24 rounded-3xl p-6">
-  <h3 class="font-display text-2xl tracking-wide">SOURCES</h3>
+  <h3 class="font-display text-2xl">Sources</h3>
   <p class="mt-2 text-sm text-gray-700">
     Optional API credentials for the metadata sources. Saving here
     stores them in the database and they take effect immediately — no
@@ -65,7 +65,7 @@
 
 {# ───────────────────────  BACKUP  ─────────────────────── #}
 <section id="backup" class="panel mt-6 scroll-mt-24 rounded-3xl p-6">
-  <h3 class="font-display text-2xl tracking-wide">BACKUP</h3>
+  <h3 class="font-display text-2xl">Backup</h3>
   <p class="mt-2 text-sm text-gray-700">
     The <strong>full backup zip</strong> bundles a JSON dump of every
     comic, copy, creator, story arc and tag row <em>plus</em> all your
@@ -78,23 +78,23 @@
 
   <div class="mt-4 flex flex-wrap items-center gap-3">
     <a href="/api/backup" download
-       class="rounded-lg border-4 border-black bg-crawl px-5 py-2 font-semibold text-black shadow-[4px_4px_0_0_#000] transition hover:-translate-y-0.5">
-      ⬇ Full backup (.zip)
+       class="rounded-lg border-4 border-black bg-crawl px-5 py-2 font-semibold text-black transition">
+      Full backup (.zip)
     </a>
     <button type="button"
             hx-get="/api/export/preview"
             hx-target="#export-preview"
             hx-swap="innerHTML"
-            class="rounded-lg border-2 border-black bg-white px-3 py-1.5 text-xs font-semibold shadow-[2px_2px_0_0_#000] transition hover:-translate-y-0.5">
+            class="rounded-lg border-2 border-black bg-white px-3 py-1.5 text-xs font-semibold transition">
       Show row counts
     </button>
   </div>
-  <pre id="export-preview" class="mt-3 max-h-64 overflow-auto rounded bg-gray-50 p-2 text-[11px] leading-tight"></pre>
+  <pre id="export-preview" class="mt-3 max-h-64 overflow-auto rounded bg-gray-50 p-2 text-xs leading-tight"></pre>
 </section>
 
 {# ───────────────────────  RESTORE  ─────────────────────── #}
 <section id="restore" class="panel mt-6 scroll-mt-24 rounded-3xl p-6">
-  <h3 class="font-display text-2xl tracking-wide">RESTORE</h3>
+  <h3 class="font-display text-2xl">Restore</h3>
   <p class="mt-2 text-sm text-gray-700">
     Load a previously-downloaded backup. Accepts both <code>.zip</code>
     (full backup including covers) and <code>.json</code> (data only).
@@ -110,13 +110,13 @@
         hx-swap="innerHTML"
         hx-confirm="This will REPLACE every comic, copy, tag, etc. with the contents of the file. Continue?">
     <label class="block">
-      <span class="text-xs font-semibold uppercase">Backup file (.zip or .json)</span>
+      <span class="text-xs font-semibold">Backup file (.zip or .json)</span>
       <input type="file" name="backup" accept=".zip,application/zip,application/json,.json" required
              class="mt-1 w-full rounded border-2 border-black bg-white px-2 py-1.5 text-xs file:mr-2 file:rounded file:border-2 file:border-black file:bg-crawl file:px-2 file:py-1 file:text-xs file:font-semibold file:text-black" />
     </label>
     <button type="submit"
-            class="rounded-lg border-4 border-black bg-white px-5 py-2 font-semibold text-red-700 shadow-[4px_4px_0_0_#000] transition hover:-translate-y-0.5">
-      ⚠ Restore from file
+            class="rounded-lg border-4 border-black bg-white px-5 py-2 font-semibold text-red-700 transition">
+      Restore from file
     </button>
   </form>
   <div id="restore-result" class="mt-4"></div>
@@ -124,7 +124,7 @@
 
 {# ───────────────────────  EXPORT  ─────────────────────── #}
 <section id="export" class="panel mt-6 scroll-mt-24 rounded-3xl p-6">
-  <h3 class="font-display text-2xl tracking-wide">EXPORT</h3>
+  <h3 class="font-display text-2xl">Export</h3>
   <p class="mt-2 text-sm text-gray-700">
     Smaller, more portable downloads than the full backup. Use these when
     you want the data in a spreadsheet or another tool — neither is
@@ -132,17 +132,17 @@
   </p>
   <div class="mt-4 flex flex-wrap gap-3">
     <a href="/api/export" download
-       class="rounded-lg border-2 border-black bg-white px-3 py-1.5 text-xs font-semibold shadow-[2px_2px_0_0_#000] transition hover:-translate-y-0.5"
+       class="rounded-lg border-2 border-black bg-white px-3 py-1.5 text-xs font-semibold transition"
        title="Full schema dump as JSON, no covers.">
       Data only (.json)
     </a>
     <a href="/api/export/csv" download
-       class="rounded-lg border-2 border-black bg-white px-3 py-1.5 text-xs font-semibold shadow-[2px_2px_0_0_#000] transition hover:-translate-y-0.5"
+       class="rounded-lg border-2 border-black bg-white px-3 py-1.5 text-xs font-semibold transition"
        title="Flat CSV: one row per copy. For spreadsheets.">
       CSV (one row per copy)
     </a>
     <a href="/admin/import/csv/export-library" download
-       class="rounded-lg border-2 border-black bg-white px-3 py-1.5 text-xs font-semibold shadow-[2px_2px_0_0_#000] transition hover:-translate-y-0.5"
+       class="rounded-lg border-2 border-black bg-white px-3 py-1.5 text-xs font-semibold transition"
        title="One row per comic, headers compatible with the import wizard. Round-trips into a fresh deployment.">
       CSV (re-importable)
     </a>
@@ -151,7 +151,7 @@
 
 {# ───────────────────────  IMPORT  ─────────────────────── #}
 <section id="import" class="panel mt-6 scroll-mt-24 rounded-3xl p-6">
-  <h3 class="font-display text-2xl tracking-wide">IMPORT</h3>
+  <h3 class="font-display text-2xl">Import</h3>
   <p class="mt-2 text-sm text-gray-700">
     Bulk-add comics from a CSV. The wizard parses your file, lets you map
     columns, choose which sources to query, review per-row search hits,
@@ -164,15 +164,15 @@
   </p>
   <div class="mt-4 flex flex-wrap gap-3">
     <a href="/admin/import/csv"
-       class="rounded-lg border-4 border-black bg-crawl px-5 py-2 font-semibold text-black shadow-[4px_4px_0_0_#000] transition hover:-translate-y-0.5">
-      📥 Start CSV import →
+       class="rounded-lg border-4 border-black bg-crawl px-5 py-2 font-semibold text-black transition">
+      Start CSV import →
     </a>
   </div>
 </section>
 
 {# ───────────────────────  CLEANUP  ─────────────────────── #}
 <section id="cleanup" class="panel mt-6 scroll-mt-24 rounded-3xl p-6">
-  <h3 class="font-display text-2xl tracking-wide">CLEANUP</h3>
+  <h3 class="font-display text-2xl">Cleanup</h3>
   <p class="mt-2 text-sm text-gray-700">
     Sweep up <strong>orphan series</strong> — Series rows that no Comic
     points at anymore. Usually a leftover from early add-flow tweaks or
@@ -184,12 +184,12 @@
           hx-post="/admin/cleanup-orphans"
           hx-target="#cleanup-result"
           hx-swap="innerHTML"
-          class="mt-4 rounded-lg border-2 border-black bg-white px-4 py-2 text-sm font-semibold shadow-[2px_2px_0_0_#000] transition hover:-translate-y-0.5">
-    🧹 Prune orphan series
+          class="mt-4 rounded-lg border-2 border-black bg-white px-4 py-2 text-sm font-semibold transition">
+    Prune orphan series
   </button>
   <div id="cleanup-result" class="mt-3"></div>
 
-  <h4 class="mt-8 font-display text-xl tracking-wide">FIND INCONSISTENCIES</h4>
+  <h4 class="mt-8 font-display text-xl">Find inconsistencies</h4>
   <p class="mt-2 text-sm text-gray-700">
     Read-only sweep that flags comics whose stored data shape disagrees
     with itself — typically the result of a wrong-pick during the import
@@ -201,15 +201,15 @@
           hx-get="/admin/inconsistencies"
           hx-target="#inconsistencies-result"
           hx-swap="innerHTML"
-          class="mt-4 rounded-lg border-2 border-black bg-white px-4 py-2 text-sm font-semibold shadow-[2px_2px_0_0_#000] transition hover:-translate-y-0.5">
-    🩺 Find inconsistencies
+          class="mt-4 rounded-lg border-2 border-black bg-white px-4 py-2 text-sm font-semibold transition">
+    Find inconsistencies
   </button>
   <div id="inconsistencies-result" class="mt-3"></div>
 </section>
 
 {# ───────────────────────  DANGER ZONE  ─────────────────────── #}
 <section id="danger" class="panel mt-6 scroll-mt-24 rounded-3xl border-4 border-red-700 p-6">
-  <h3 class="font-display text-2xl tracking-wide text-red-800">☢ DANGER ZONE</h3>
+  <h3 class="font-display text-2xl text-red-800">Danger zone</h3>
   <p class="mt-2 text-sm text-gray-700">
     Factory reset. Empties every user-data table — comics, copies,
     series, publishers, creators, characters, story arcs, tags, import
@@ -221,7 +221,7 @@
   </p>
 
   <details class="mt-4">
-    <summary class="cursor-pointer rounded-lg border-4 border-red-700 bg-red-50 px-5 py-2 inline-block font-semibold text-red-800 shadow-[4px_4px_0_0_#000] hover:-translate-y-0.5 transition">
+    <summary class="cursor-pointer rounded-lg border-4 border-red-700 bg-red-50 px-5 py-2 inline-block font-semibold text-red-800 transition">
       I understand — show the wipe form
     </summary>
     <form class="mt-4 space-y-3 rounded-2xl border-2 border-red-700 bg-red-50/50 p-4"
@@ -230,7 +230,7 @@
           hx-swap="innerHTML"
           hx-confirm="Last chance. Wipe every comic, copy, series, tag, etc. Continue?">
       <label class="block">
-        <span class="text-xs font-semibold uppercase">
+        <span class="text-xs font-semibold">
           Type <code class="rounded bg-white px-1 py-0.5 text-red-800">WIPE EVERYTHING</code> to confirm
         </span>
         <input type="text" name="confirm" required autocomplete="off"
@@ -243,8 +243,8 @@
         Also delete every cover image file from disk
       </label>
       <button type="submit"
-              class="rounded-lg border-4 border-black bg-red-700 px-6 py-2 font-semibold text-white shadow-[4px_4px_0_0_#000] hover:-translate-y-0.5">
-        ☢ Wipe everything
+              class="rounded-lg border-4 border-black bg-red-700 px-6 py-2 font-semibold text-white">
+        Wipe everything
       </button>
     </form>
   </details>

@@ -1,263 +1,73 @@
 {% extends "_base.html" %}
+{% import "_lists.html" as lists %}
+{% import "_icons.html" as ui %}
 {% block title %}Library — Longbox{% endblock %}
 {% block content %}
-{# Mobile filter access: floating "🎛 Filters" button (lg:hidden) +
-   backdrop. Tapping the button reveals the aside as a bottom-sheet.
-   The aside itself owns the open/close transform via `.lb-filters-drawer`
-   in _base.html — `lg:static lg:translate-y-0` wins on desktop. #}
-<button type="button" id="lb-filters-fab"
-        onclick="lbFiltersToggle()"
-        aria-label="Open filters"
-        class="fixed bottom-4 right-4 z-30 inline-flex h-12 items-center gap-1 rounded-full border-4 border-black bg-crawl px-4 font-semibold text-black shadow-[4px_4px_0_0_#000] hover:-translate-y-0.5 lg:hidden">
-  🎛 Filters
-</button>
-<div id="lb-filters-backdrop" class="lb-filters-backdrop fixed inset-0 z-40 bg-black/60 lg:hidden"
-     onclick="lbFiltersToggle(false)" aria-hidden="true"></div>
-
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-[260px_1fr]">
-
-  <aside id="lb-filters-aside"
-         class="lb-filters-drawer panel fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-3xl p-4 pb-safe
-                lg:static lg:max-h-[calc(100vh-2rem)] lg:rounded-3xl lg:sticky lg:top-4 lg:h-fit">
-    {# Style hooks for the redesigned filter sidebar. Kept inline so the
-       sidebar is self-contained and the rest of the app's styling
-       doesn't have to know about <details> / facet structure.
-       Toggle arrow rotates when a section opens; long lists clip to
-       a max-height with their own scroll. #}
-    <style>
-      .lb-filter > summary { list-style: none; cursor: pointer;
-        display: flex; align-items: center; justify-content: space-between;
-        padding: 0.5rem 0.25rem; font-weight: 600; font-size: 0.7rem;
-        text-transform: uppercase; letter-spacing: 0.04em; }
-      .lb-filter > summary::-webkit-details-marker { display: none; }
-      .lb-filter > summary::after { content: "▾"; font-size: 0.7rem;
-        color: #4b5563; transition: transform 0.15s ease; }
-      .lb-filter:not([open]) > summary::after { transform: rotate(-90deg); }
-      .lb-filter[open] > summary { color: #a17900; }   /* crawl-dark */
-      .lb-facet-list { max-height: 12rem; overflow-y: auto;
-        padding-right: 0.25rem; margin: 0.25rem 0 0.5rem; }
-      .lb-facet-list label { display: flex; align-items: center; gap: 0.5rem;
-        padding: 0.125rem 0.25rem; border-radius: 0.25rem; cursor: pointer;
-        font-size: 0.8rem; line-height: 1.2rem; }
-      .lb-facet-list label:hover { background: rgba(255, 232, 31, 0.18); }
-      .lb-facet-list .lb-facet-label { min-width: 0; flex: 1 1 auto;
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .lb-facet-list .lb-facet-count { flex: none; color: #6b7280;
-        font-size: 0.7rem; font-variant-numeric: tabular-nums; }
-    </style>
-
-    <div class="flex items-baseline justify-between">
-      <h2 class="font-display text-2xl tracking-wide">FILTERS</h2>
-      <a href="/library"
-         class="text-[11px] font-semibold text-crawl-dark hover:underline">
-        clear all
-      </a>
-    </div>
-
-    <form id="filters" class="mt-3 space-y-1"
-          hx-get="/library/grid" hx-target="#library-grid" hx-swap="innerHTML"
-          hx-trigger="change, keyup delay:300ms from:input[name='q']">
-
-      <div class="space-y-2 pb-2">
-        <input type="text" name="q" value="{{ selected.q }}" placeholder="🔎 title or series"
-               class="w-full rounded-lg border-2 border-black px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-crawl" />
-        <select name="group" class="w-full rounded-lg border-2 border-black px-2 py-1.5 text-xs"
-                title="Group by">
-          {% for opt in ['none', 'series', 'publisher', 'year'] %}
-            <option value="{{ opt }}" {% if selected.group == opt %}selected{% endif %}>
-              Group: {{ opt|capitalize }}
-            </option>
-          {% endfor %}
-        </select>
-        <select name="sort" class="w-full rounded-lg border-2 border-black px-2 py-1.5 text-xs"
-                title="Sort by">
-          {% set sort_opts = [
-            ('added_desc',      'Recently added'),
-            ('added_asc',       'Oldest added first'),
-            ('title_asc',       'Title A → Z'),
-            ('title_desc',      'Title Z → A'),
-            ('cover_date_desc', 'Cover date — newest'),
-            ('cover_date_asc',  'Cover date — oldest'),
-            ('series_asc',      'Series + issue #'),
-          ] %}
-          {% for v, label in sort_opts %}
-            <option value="{{ v }}" {% if sort == v %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
-      </div>
-
-      {# Reusable checkbox-list block. Wrapped in <details> so each facet
-         is independently collapsible. Long values truncate via CSS class
-         (`lb-facet-label`) instead of inline utility soup. #}
-      {% macro checkbox_facet(legend, field, options, selected_set, open=false, display='lower') -%}
-      <details class="lb-filter border-t-2 border-black/10" {% if open or selected_set %}open{% endif %}>
-        <summary>
-          <span>{{ legend }}{% if selected_set %} · <span class="text-crawl-dark">{{ selected_set|length }}</span>{% endif %}</span>
-        </summary>
-        <ul class="lb-facet-list">
-          {% for name, n in options %}
-          <li>
-            <label>
-              <input type="checkbox" name="{{ field }}" value="{{ name }}"
-                     class="shrink-0"
-                     {% if name in selected_set %}checked{% endif %} />
-              <span class="lb-facet-label" title="{{ name }}">{% if display == 'title' %}{{ name | title }}{% else %}{{ name }}{% endif %}</span>
-              <span class="lb-facet-count">{{ n }}</span>
-            </label>
-          </li>
-          {% endfor %}
-        </ul>
-      </details>
-      {%- endmacro %}
-
-      {% if facets.fandoms %}
-        {{ checkbox_facet('Fandom', 'fandom', facets.fandoms, selected.fandoms, open=true, display='title') }}
-      {% endif %}
-
-      {% if facets.publishers %}
-        {{ checkbox_facet('Publisher', 'publisher', facets.publishers, selected.publishers) }}
-      {% endif %}
-
-      {% if facets.series %}
-      <details class="lb-filter border-t-2 border-black/10" {% if selected.series %}open{% endif %}>
-        <summary>
-          <span>Series{% if selected.series %} · <span class="text-crawl-dark">{{ selected.series|length }}</span>{% endif %}</span>
-        </summary>
-        {% set current_series = selected.series[0] if selected.series else '' %}
-        <select name="series"
-                class="mt-1 mb-2 w-full rounded-lg border-2 border-black px-2 py-1.5 text-xs">
-          <option value="">All series</option>
-          {% for name, n in facets.series %}
-            <option value="{{ name }}" title="{{ name }}"
-                    {% if name == current_series %}selected{% endif %}>{{ name }} ({{ n }})</option>
-          {% endfor %}
-        </select>
-      </details>
-      {% endif %}
-
-      {% if facets.arcs %}
-      <details class="lb-filter border-t-2 border-black/10" {% if selected.arcs %}open{% endif %}>
-        <summary>
-          <span>Story arc{% if selected.arcs %} · <span class="text-crawl-dark">{{ selected.arcs|length }}</span>{% endif %}</span>
-        </summary>
-        {% set current_arc = selected.arcs[0] if selected.arcs else '' %}
-        <select name="arc"
-                class="mt-1 mb-2 w-full rounded-lg border-2 border-black px-2 py-1.5 text-xs">
-          <option value="">All arcs</option>
-          {% for name, n in facets.arcs %}
-            <option value="{{ name }}" title="{{ name }}"
-                    {% if name == current_arc %}selected{% endif %}>{{ name }} ({{ n }})</option>
-          {% endfor %}
-        </select>
-      </details>
-      {% endif %}
-
-      {% if facets.years %}
-      <details class="lb-filter border-t-2 border-black/10" {% if selected.years %}open{% endif %}>
-        <summary>
-          <span>Year{% if selected.years %} · <span class="text-crawl-dark">{{ selected.years|length }}</span>{% endif %}</span>
-        </summary>
-        <ul class="lb-facet-list">
-          {% for y, n in facets.years %}
-          <li>
-            <label>
-              <input type="checkbox" name="year" value="{{ y }}"
-                     class="shrink-0"
-                     {% if y in selected.years %}checked{% endif %} />
-              <span class="lb-facet-label">{{ y }}</span>
-              <span class="lb-facet-count">{{ n }}</span>
-            </label>
-          </li>
-          {% endfor %}
-        </ul>
-      </details>
-      {% endif %}
-
-      {% if facets.formats %}
-        {{ checkbox_facet('Format', 'format', facets.formats, selected.formats, display='title') }}
-      {% endif %}
-      {% if facets.canons %}
-        {{ checkbox_facet('Continuity', 'canon', facets.canons, selected.canons, display='title') }}
-      {% endif %}
-      {% if facets.eras %}
-        {{ checkbox_facet('Era', 'era', facets.eras, selected.eras, display='title') }}
-      {% endif %}
-      {% if facets.tags %}
-      {# Tags get their own client-side search box because lists can run
-         long (200+ entries). #}
-      <details class="lb-filter border-t-2 border-black/10" {% if selected.tags %}open{% endif %}>
-        <summary>
-          <span>Tag{% if selected.tags %} · <span class="text-crawl-dark">{{ selected.tags|length }}</span>{% endif %}</span>
-        </summary>
-        <input type="text" placeholder="filter tags…"
-               oninput="(function(el){
-                 var q = el.value.toLowerCase();
-                 el.parentElement.querySelectorAll('ul.lb-facet-list > li').forEach(function(li){
-                   li.style.display = li.dataset.name.indexOf(q) === -1 ? 'none' : '';
-                 });
-               })(this)"
-               class="mt-1 mb-1 w-full rounded border-2 border-black px-2 py-1 text-xs" />
-        <ul class="lb-facet-list">
-          {% for name, n in facets.tags %}
-          <li data-name="{{ name|lower }}">
-            <label>
-              <input type="checkbox" name="tag" value="{{ name }}"
-                     class="shrink-0"
-                     {% if name in selected.tags %}checked{% endif %} />
-              <span class="lb-facet-label" title="{{ name }}">{{ name }}</span>
-              <span class="lb-facet-count">{{ n }}</span>
-            </label>
-          </li>
-          {% endfor %}
-        </ul>
-      </details>
-      {% endif %}
-      {% if facets.read_statuses %}
-        {{ checkbox_facet('Read status', 'read_status', facets.read_statuses, selected.read_statuses, display='title') }}
-      {% endif %}
-      {% if facets.storages %}
-        {{ checkbox_facet('Storage', 'storage', facets.storages, selected.storages) }}
-      {% endif %}
-    </form>
-  </aside>
-
-  <section>
-    <div class="flex items-baseline justify-between">
-      <h2 class="font-display text-3xl tracking-wide">YOUR LIBRARY</h2>
-      <p class="text-sm text-gray-600">{{ total }} comic{{ '' if total == 1 else 's' }}</p>
-    </div>
-    {# Tracked-but-not-owned toggle. Stub Comics (no Copy attached)
-       are hidden by default; this anchor lets the user reveal them
-       — useful when reconciling "which TPBs are referenced by an
-       omnibus I own". Server-side gating in `_apply_filters`. #}
-    <div class="mt-2 text-xs">
-      {% if include_tracked %}
-        <a href="/library" class="font-semibold text-crawl-dark hover:underline">
-          ← Hide tracked / unowned
-        </a>
-      {% else %}
-        <a href="/library?tracked=on" class="font-semibold text-crawl-dark hover:underline">
-          Show tracked (unowned) comics →
-        </a>
-      {% endif %}
-    </div>
-    <div id="library-grid" class="mt-6">
-      {% include "partials/_library_grid.html" %}
-    </div>
-  </section>
+<div class="listhead">
+  <h1>Library</h1>
+  <div class="tools">
+    <button type="button" id="lb-select" class="btn" aria-pressed="false" onclick="lbBulk.toggle()">Select</button>
+    <button type="button" id="lb-filters-fab" class="btn" onclick="lbFiltersToggle()" aria-label="Open filters">{{ ui.icon('filter', 18) }}Filters</button>
+    <select name="sort" form="filters" class="lb-tool" aria-label="Sort by">
+      {% for v, label in [
+        ('added_desc', 'Newest added'), ('added_asc', 'Oldest added'),
+        ('title_asc', 'Title A to Z'), ('title_desc', 'Title Z to A'),
+        ('cover_date_desc', 'Newest published'), ('cover_date_asc', 'Oldest published'),
+        ('series_asc', 'Series and issue')] %}
+        <option value="{{ v }}" {% if sort == v %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
 </div>
+
+<div id="library-grid" data-lb-list="/library">
+  {% include "partials/_library_grid.html" %}
+</div>
+
+<div id="lb-filters-backdrop" class="lb-filters-backdrop" onclick="lbFiltersToggle(false)" aria-hidden="true"></div>
+<aside id="lb-filters-aside" class="lb-filters-drawer" role="dialog" aria-label="Filters">
+  {{ lists.sheet_head('/library') }}
+  <form id="filters" hx-get="/library/grid" hx-target="#library-grid" hx-swap="innerHTML" hx-sync="this:replace"
+        hx-trigger="change, change from:.lb-tool, keyup changed delay:300ms from:#lb-filter-q" onsubmit="return false">
+    <input type="text" id="lb-filter-q" name="q" value="{{ selected.q }}" placeholder="Title or series" aria-label="Title or series"
+           class="mb-3 h-11 w-full rounded-lg border px-3" />
+    <label class="mb-3 flex items-center justify-between gap-3">Group by
+      <select name="group" class="h-11 rounded-lg border px-3">
+        {% for v, label in [('none', 'Nothing'), ('series', 'Series'), ('publisher', 'Publisher'), ('year', 'Year')] %}
+          <option value="{{ v }}" {% if selected.group == v %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="mb-3 flex min-h-[44px] items-center gap-3" title="Books you only track, such as the volumes inside an omnibus">
+      <input type="checkbox" name="tracked" value="on" class="h-5 w-5" {% if include_tracked %}checked{% endif %} />
+      Also show comics I don't own
+    </label>
+    {{ lists.checkboxes('Read status', 'read_status', facets.read_statuses, selected.read_statuses, titled=true) }}
+    {{ lists.checkboxes('Fandom', 'fandom', facets.fandoms, selected.fandoms, open=true, titled=true) }}
+    {{ lists.checkboxes('Publisher', 'publisher', facets.publishers, selected.publishers) }}
+    {{ lists.checkboxes('Format', 'format', facets.formats, selected.formats, titled=true) }}
+    {{ lists.checkboxes('Series', 'series', facets.series, selected.series, searchable=true) }}
+    {{ lists.checkboxes('Story arc', 'arc', facets.arcs, selected.arcs, searchable=true) }}
+    {{ lists.checkboxes('Year', 'year', facets.years, selected.years) }}
+    {{ lists.checkboxes('Continuity', 'canon', facets.canons, selected.canons, titled=true) }}
+    {{ lists.checkboxes('Era', 'era', facets.eras, selected.eras, titled=true) }}
+    {{ lists.checkboxes('Tag', 'tag', facets.tags, selected.tags, searchable=true) }}
+    {{ lists.checkboxes('Storage', 'storage', facets.storages, selected.storages) }}
+  </form>
+  <div class="sheet-foot"><button type="button" class="btn btn-main w-full" onclick="lbFiltersToggle(false)">Show <span id="lb-show-count">{{ total }}</span> comics</button></div>
+</aside>
 
 {# ─────────────  Bulk-edit floating bar (hidden until ≥1 selected) ───────── #}
 <div id="lb-bulk-bar"
-     class="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center p-4 pb-safe"
+     class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center p-3 pb-safe"
      style="display:none">
   <form method="post" action="/library/bulk"
-        class="pointer-events-auto w-full max-w-4xl rounded-2xl border-4 border-black bg-paper p-4 shadow-[6px_6px_0_0_#000]">
+        class="pointer-events-auto w-full max-w-4xl rounded-2xl border bg-paper-warm p-4 max-h-[70vh] overflow-y-auto">
     <input type="hidden" name="return_to" id="lb-bulk-return-to" value="/library" />
     <div id="lb-bulk-comic-ids"></div>
 
     <div class="flex flex-wrap items-end gap-3">
-      <p class="font-display text-lg tracking-wide">
+      <p class="font-display text-lg">
         <span id="lb-bulk-count">0</span> selected
       </p>
 
@@ -298,9 +108,9 @@
       </label>
 
       <div class="ml-auto flex flex-wrap gap-2">
-        <button type="button" onclick="lbBulk.clear()"
-                class="rounded-lg border-2 border-black bg-white px-3 py-1.5 text-xs font-semibold shadow-[2px_2px_0_0_#000]">
-          Clear
+        <button type="button" onclick="lbBulk.mode(false)"
+                class="rounded-lg border-2 border-black bg-white px-3 py-1.5 text-xs font-semibold">
+          Cancel
         </button>
         {# Bulk delete: posts to a separate endpoint via `formaction`.
            The JS confirm() is the user-facing safety net; the server
@@ -308,17 +118,17 @@
         <button type="submit"
                 formaction="/library/bulk-delete"
                 onclick="return lbBulkConfirmDelete(this.form);"
-                class="rounded-lg border-2 border-black bg-red-500 px-3 py-1.5 text-xs font-semibold text-white shadow-[2px_2px_0_0_#000] hover:bg-red-600">
+                class="rounded-lg border-2 border-black bg-red-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-600">
           Delete…
         </button>
         <button type="submit"
-                class="rounded-lg border-4 border-black bg-crawl px-4 py-1.5 text-sm font-semibold text-black shadow-[3px_3px_0_0_#000]">
+                class="rounded-lg border-4 border-black bg-crawl px-4 py-1.5 text-sm font-semibold text-black">
           Apply
         </button>
       </div>
     </div>
     <input type="hidden" name="confirm" id="lb-bulk-delete-confirm" value="" />
-    <p class="mt-2 text-[11px] text-gray-600">
+    <p class="mt-2 text-xs text-gray-600">
       Empty fields are left untouched. Storage applies to every copy of each
       selected comic. "Mark read" flips the first not-yet-read copy with
       today's date. <strong>Delete</strong> removes the selected comics +
@@ -366,6 +176,13 @@
       });
       render();
     }
+    // The tick boxes stay out of the way until "Select" is pressed.
+    function mode(on) {
+      document.body.classList.toggle('selecting', on);
+      document.getElementById('lb-select').setAttribute('aria-pressed', on);
+      if (!on) clear();
+    }
+    function toggle() { mode(!document.body.classList.contains('selecting')); }
     function clear() {
       selected.clear();
       syncChecks();
@@ -375,7 +192,7 @@
     document.body.addEventListener('htmx:afterSwap', (e) => {
       if (e.target && e.target.id === 'library-grid') syncChecks();
     });
-    window.lbBulk = { update, clear };
+    window.lbBulk = { update, clear, toggle, mode };
     render();
 
     // Delete-button click handler. Returns true to let the form submit
@@ -394,27 +211,5 @@
       return true;
     };
   })();
-</script>
-
-<script>
-  // Filter drawer toggle. Reads the explicit boolean arg to allow the
-  // backdrop's `onclick` to force-close without needing to know prior state.
-  function lbFiltersToggle(open) {
-    const aside = document.getElementById('lb-filters-aside');
-    const bd = document.getElementById('lb-filters-backdrop');
-    if (!aside || !bd) return;
-    const should = (open === undefined) ? !aside.classList.contains('open') : !!open;
-    aside.classList.toggle('open', should);
-    bd.classList.toggle('open', should);
-    // Lock body scroll while the drawer is open so the page behind doesn't
-    // drift as the user scrolls the filter list.
-    document.body.style.overflow = should ? 'hidden' : '';
-  }
-  // Close the drawer whenever the user makes a selection — keeps the
-  // mobile flow snappy (one filter at a time instead of a giant batch
-  // followed by a manual close).
-  document.getElementById('filters')?.addEventListener('change', () => {
-    if (window.innerWidth < 1024) lbFiltersToggle(false);
-  });
 </script>
 {% endblock %}

@@ -37,7 +37,7 @@ def test_detail_page_renders():
         assert "Detail Page Comic" in r.text
         assert "DPC Series" in r.text
         assert "DPC Pub" in r.text
-        assert "COPIES" in r.text
+        assert "Copies" in r.text
 
 
 def test_edit_meta_updates_fields():

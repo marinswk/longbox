@@ -3,8 +3,8 @@
 {% block content %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
 
-<h2 class="font-display text-3xl tracking-wide">YOUR LONGBOX BY THE NUMBERS</h2>
-<p class="mt-1 text-xs text-gray-600">Tip: click a donut slice to jump to that filter in the library.</p>
+<h1>Stats</h1>
+<p class="lead">Pick a row to see those comics in your library.</p>
 
 {# ─────────────────────  Section 1: KPI strip  ───────────────────── #}
 <section class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -17,93 +17,53 @@
   ] %}
   {% for label, value in kpis %}
   <div class="panel rounded-2xl p-4">
-    <p class="text-xs font-semibold uppercase text-gray-600">{{ label }}</p>
-    <p class="font-display text-3xl tracking-wide text-crawl-dark">{{ value }}</p>
+    <p class="text-xs font-semibold text-gray-600">{{ label }}</p>
+    <p class="font-display text-3xl text-crawl-dark">{{ value }}</p>
   </div>
   {% endfor %}
 </section>
 
-{# ─────────────────────  Section 2: Composition  ───────────────────── #}
-{% if data.present.format or data.present.canon or data.present.era or data.present.fandom %}
-<h3 class="mt-8 font-display text-2xl tracking-wide">COMPOSITION</h3>
-<section class="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-  {% if data.present.fandom %}
-  <div class="panel rounded-2xl p-4">
-    <h4 class="font-display text-xl tracking-wide">FANDOM</h4>
-    <div class="relative mt-3 h-64"><canvas id="chart-fandom"></canvas></div>
-    <p class="mt-2 text-center text-[11px] text-gray-600">
-      {{ data.fandoms | sum(attribute='count') }} comics
-    </p>
-  </div>
-  {% endif %}
-  {% if data.present.format %}
-  <div class="panel rounded-2xl p-4">
-    <h4 class="font-display text-xl tracking-wide">FORMAT</h4>
-    <div class="relative mt-3 h-64"><canvas id="chart-format"></canvas></div>
-    <p class="mt-2 text-center text-[11px] text-gray-600">
-      {{ data.formats | sum(attribute='count') }} comics
-    </p>
-  </div>
-  {% endif %}
-  {% if data.present.canon %}
-  <div class="panel rounded-2xl p-4">
-    <h4 class="font-display text-xl tracking-wide">CONTINUITY</h4>
-    <div class="relative mt-3 h-64"><canvas id="chart-canon"></canvas></div>
-    <p class="mt-2 text-center text-[11px] text-gray-600">
-      {{ data.canons | sum(attribute='count') }} comics
-    </p>
-  </div>
-  {% endif %}
-  {% if data.present.era %}
-  <div class="panel rounded-2xl p-4">
-    <h4 class="font-display text-xl tracking-wide">ERA</h4>
-    <div class="relative mt-3 h-64"><canvas id="chart-era"></canvas></div>
-    <p class="mt-2 text-center text-[11px] text-gray-600">
-      {{ data.eras | sum(attribute='count') }} comics
-    </p>
-  </div>
-  {% endif %}
-</section>
-{% endif %}
+{# One ranked list per question: label, bar, count. A row links to the library
+   where it has a filter for that value. #}
+{% macro ranked(id, title, rows, key, field='', unit='comics') %}
+{% set total = rows|sum(attribute='count') %}
+{% set top = rows|map(attribute='count')|max|default(0) %}
+<div class="panel rounded-2xl p-5" id="{{ id }}">
+  <h4 class="flex items-baseline justify-between gap-3"><span class="font-display text-xl">{{ title }}</span><small class="text-gray-600">{{ total }} {{ unit }}</small></h4>
+  <ul class="ranked">
+    {% for r in rows[:8] %}
+    {% set name = r[key]|string %}
+    {% set href = '/library?' ~ field ~ '=' ~ name|urlencode if field and name not in ('(unset)', 'unknown', 'unspecified') else '' %}
+    <li><{% if href %}a href="{{ href }}"{% else %}div{% endif %}>
+      <span title="{{ name }}">{{ 'Not set' if name in ('(unset)', 'unspecified') else name|capitalize if name|length < 5 or name == 'unknown' else name|title if field in ('fandom', 'format', 'canon', 'era', 'read_status') else name }}</span><b>{{ r.count }}</b>
+      <i class="meter"><i style="width: {{ (100 * r.count / top)|round(1) if top else 0 }}%"></i></i>
+    </{{ 'a' if href else 'div' }}></li>
+    {% endfor %}
+    {% if rows|length > 8 %}<li><div><span>{{ rows|length - 8 }} more</span><b>{{ rows[8:]|sum(attribute='count') }}</b></div></li>{% endif %}
+  </ul>
+</div>
+{% endmacro %}
 
-{# ─────────────────────  Section 3: Physical copies  ───────────────────── #}
-<h3 class="mt-8 font-display text-2xl tracking-wide">PHYSICAL COPIES</h3>
-<section class="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 {% if data.present.storage %}lg:grid-cols-3{% endif %}">
-  <div class="panel rounded-2xl p-4">
-    <h4 class="font-display text-xl tracking-wide">READ STATUS</h4>
-    <div class="relative mt-3 h-64"><canvas id="chart-read"></canvas></div>
-    <p class="mt-2 text-center text-[11px] text-gray-600">
-      {{ data.read_status | sum(attribute='count') }} copies
-    </p>
-  </div>
-  <div class="panel rounded-2xl p-4">
-    <h4 class="font-display text-xl tracking-wide">CONDITION</h4>
-    <div class="relative mt-3 h-64"><canvas id="chart-condition"></canvas></div>
-    <p class="mt-2 text-center text-[11px] text-gray-600">
-      {{ data.conditions | sum(attribute='count') }} copies
-    </p>
-  </div>
-  {% if data.present.storage %}
-  <div class="panel rounded-2xl p-4">
-    <h4 class="font-display text-xl tracking-wide">STORAGE</h4>
-    <div class="relative mt-3 h-64"><canvas id="chart-storage"></canvas></div>
-    <p class="mt-2 text-center text-[11px] text-gray-600">
-      {{ data.storage | sum(attribute='count') }} copies
-    </p>
-  </div>
-  {% endif %}
+<section class="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+  {% if data.present.fandom %}{{ ranked('chart-fandom', 'Fandom', data.fandoms, 'label', 'fandom') }}{% endif %}
+  {% if data.present.format %}{{ ranked('chart-format', 'Format', data.formats, 'label', 'format') }}{% endif %}
+  {% if data.present.canon %}{{ ranked('chart-canon', 'Continuity', data.canons, 'label', 'canon') }}{% endif %}
+  {% if data.present.era %}{{ ranked('chart-era', 'Era', data.eras, 'label', 'era') }}{% endif %}
+  {{ ranked('chart-read', 'Read status', data.read_status, 'status', 'read_status', 'copies') }}
+  {{ ranked('chart-condition', 'Condition', data.conditions, 'condition', '', 'copies') }}
+  {% if data.present.storage %}{{ ranked('chart-storage', 'Storage', data.storage, 'label', 'storage', 'copies') }}{% endif %}
 </section>
 
 {# ─────────────────────  Section 4: Activity  ───────────────────── #}
-<h3 class="mt-8 font-display text-2xl tracking-wide">ACTIVITY (last 12 months)</h3>
+<h3 class="mt-8 font-display text-2xl">Activity (last 12 months)</h3>
 <section class="mt-3 grid grid-cols-1 gap-4 {% if data.present.read_pace %}lg:grid-cols-2{% endif %}">
   <div class="panel rounded-2xl p-4">
-    <h4 class="font-display text-xl tracking-wide">ADDED PER MONTH</h4>
+    <h4 class="font-display text-xl">Added per month</h4>
     <div class="relative mt-3 h-56"><canvas id="chart-added"></canvas></div>
   </div>
   {% if data.present.read_pace %}
   <div class="panel rounded-2xl p-4">
-    <h4 class="font-display text-xl tracking-wide">READ PER MONTH</h4>
+    <h4 class="font-display text-xl">Read per month</h4>
     <div class="relative mt-3 h-56"><canvas id="chart-readpace"></canvas></div>
   </div>
   {% endif %}
@@ -112,14 +72,14 @@
 {# ─────────────────────  Section 5: Series progress + highlights  ──────── #}
 <section class="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
   <div class="panel rounded-2xl p-4">
-    <h3 class="font-display text-2xl tracking-wide">SERIES PROGRESS</h3>
+    <h3 class="font-display text-2xl">Series progress</h3>
     {% set sp = data.series_progress %}
     <p class="mt-3 text-sm">
-      <span class="font-display text-2xl tracking-wide text-crawl-dark">{{ sp.complete }}</span> complete
+      <span class="font-display text-2xl text-crawl-dark">{{ sp.complete }}</span> complete
       ·
-      <span class="font-display text-2xl tracking-wide text-crawl-dark">{{ sp.in_progress }}</span> in progress
+      <span class="font-display text-2xl text-crawl-dark">{{ sp.in_progress }}</span> in progress
       ·
-      <span class="font-display text-2xl tracking-wide text-crawl-dark">{{ sp.untracked }}</span> untracked
+      <span class="font-display text-2xl text-crawl-dark">{{ sp.untracked }}</span> untracked
     </p>
     <p class="mt-1 text-xs text-gray-600">
       Across {{ sp.total }} series total. "Untracked" series have no expected-issues list pulled yet.
@@ -127,7 +87,7 @@
   </div>
 
   <div class="panel rounded-2xl p-4">
-    <h3 class="font-display text-2xl tracking-wide">HIGHLIGHTS</h3>
+    <h3 class="font-display text-2xl">Highlights</h3>
     {% set h = data.highlights %}
     <ul class="mt-3 space-y-1.5 text-sm">
       <li>
@@ -178,14 +138,14 @@
 <script>
   (function () {
     const data = JSON.parse(document.getElementById('stats-data').textContent);
-    const CRAWL = '#FFE81F';
-    const PALETTE = ['#FFE81F', '#a17900', '#fff389', '#0a0e1a', '#6b7280', '#d1d5db'];
-
     const baseOpts = () => ({
       responsive: true,
       maintainAspectRatio: false,
       plugins: { legend: { display: false } },
-      scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#a6a8ad' } },
+        y: { beginAtZero: true, grid: { color: '#303237' }, border: { display: false }, ticks: { precision: 0, color: '#a6a8ad' } },
+      },
     });
 
     const bar = (id, labels, values) => {
@@ -193,52 +153,10 @@
       if (!el) return;
       new Chart(el, {
         type: 'bar',
-        data: { labels, datasets: [{ data: values, backgroundColor: CRAWL, borderColor: '#000', borderWidth: 2 }] },
+        data: { labels, datasets: [{ data: values, backgroundColor: '#d9dade', borderRadius: 4, maxBarThickness: 34 }] },
         options: baseOpts(),
       });
     };
-
-    // Slices that point at a library filter become navigable. `param` is
-    // the query-param key on /library; the slice label is the value.
-    // Sentinel labels like "(unset)" and "unknown" aren't selectable since
-    // the library doesn't have a "missing-value" filter.
-    const NON_FILTER_LABELS = new Set(['(unset)', 'unknown', 'unspecified']);
-    const donut = (id, labels, values, filterParam = null) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const chart = new Chart(el, {
-        type: 'doughnut',
-        data: { labels, datasets: [{ data: values, backgroundColor: PALETTE, borderColor: '#000', borderWidth: 2 }] },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom' } },
-          onClick: (evt, items) => {
-            if (!filterParam || !items.length) return;
-            const label = labels[items[0].index];
-            if (NON_FILTER_LABELS.has(label)) return;
-            window.location.href = `/library?${filterParam}=${encodeURIComponent(label)}`;
-          },
-          onHover: (evt, items) => {
-            if (!filterParam) return;
-            evt.native.target.style.cursor =
-              items.length && !NON_FILTER_LABELS.has(labels[items[0].index]) ? 'pointer' : 'default';
-          },
-        },
-      });
-      return chart;
-    };
-
-    // Composition — slices link to /library filters.
-    if (data.present.fandom) donut('chart-fandom', data.fandoms.map(d => d.label), data.fandoms.map(d => d.count), 'fandom');
-    if (data.present.format) donut('chart-format', data.formats.map(d => d.label), data.formats.map(d => d.count), 'format');
-    if (data.present.canon)  donut('chart-canon',  data.canons.map(d => d.label),  data.canons.map(d => d.count),  'canon');
-    if (data.present.era)    donut('chart-era',    data.eras.map(d => d.label),    data.eras.map(d => d.count),    'era');
-
-    // Physical — read_status + storage link, condition has no library filter.
-    donut('chart-read', data.read_status.map(d => d.status), data.read_status.map(d => d.count), 'read_status');
-    donut('chart-condition', data.conditions.map(d => d.condition), data.conditions.map(d => d.count));
-    if (data.present.storage) donut('chart-storage', data.storage.map(d => d.label), data.storage.map(d => d.count), 'storage');
 
     // Activity
     bar('chart-added', data.added_per_month.map(d => d.month), data.added_per_month.map(d => d.count));

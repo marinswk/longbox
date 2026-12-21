@@ -5,64 +5,60 @@ https://starwars.fandom.com/wiki/{{ title.replace(' ', '_')|urlencode }}
 {%- endmacro %}
 {% set is_wookiee = comic.source == 'wookieepedia' and comic.source_id %}
 
-<div class="panel rounded-3xl p-6">
-  <div class="flex items-baseline justify-between gap-4">
-    <h2 class="min-w-0 flex-1 break-words font-display text-3xl tracking-wide">
-      {{ comic.title or '(untitled)' }}
-      {% if comic.issue_number %}<span class="text-gray-500">#{{ comic.issue_number }}</span>{% endif %}
-    </h2>
-    <div class="flex shrink-0 gap-2">
-      <button type="button"
-              hx-get="/comic/{{ comic.id }}/edit"
-              hx-target="#meta" hx-swap="innerHTML"
-              class="rounded-lg border-2 border-black bg-white px-3 py-1 text-xs font-semibold shadow-[2px_2px_0_0_#000] transition hover:-translate-y-0.5">
-        Edit
-      </button>
-      <a href="/comic/{{ comic.id }}/repick"
-         class="rounded-lg border-2 border-black bg-white px-3 py-1 text-xs font-semibold shadow-[2px_2px_0_0_#000] transition hover:-translate-y-0.5"
-         title="Replace this comic's upstream link with a different candidate.">
-        🔁 Re-pick
-      </a>
-    </div>
+<div>
+  <h1 class="big">{{ comic.title or '(untitled)' }}{% if comic.issue_number %} <span class="text-gray-500">#{{ comic.issue_number }}</span>{% endif %}</h1>
+  <p class="lead">
+    {% if series %}<a href="/series/{{ series.id }}">{{ series.name }}</a>{% endif %}
+    {%- if publisher %}{{ ', ' if series }}{{ publisher.name }}{% endif %}
+    {%- if comic.cover_date %}{{ ', ' if series or publisher }}{{ comic.cover_date.year }}{% endif %}
+    {%- if comic.fandom and comic.fandom|lower != (series.name|lower if series else "") %}{{ ', ' if series or publisher or comic.cover_date }}<a href="/library?fandom={{ comic.fandom|urlencode }}">{{ comic.fandom|title }}</a>{% endif %}
+  </p>
+  {% if comic.description %}
+    <p class="mt-5 max-w-[68ch] whitespace-pre-line">{{ comic.description }}</p>
+  {% endif %}
+
+  <div class="mt-6 flex flex-wrap gap-2">
+    <button type="button" class="btn btn-ghost" hx-get="/comic/{{ comic.id }}/edit" hx-target="#meta" hx-swap="innerHTML">Edit</button>
+    <details class="menu">
+      <summary class="btn btn-ghost">More</summary>
+      <div>
+        {% if is_wookiee %}
+          <a href="{{ wookiee_url(comic.source_id) }}" target="_blank" rel="noopener noreferrer">View on Wookieepedia</a>
+        {% endif %}
+        {% if comic.source and comic.source_id %}
+          <button type="button" hx-post="/comic/{{ comic.id }}/refresh" hx-swap="none"
+                  title="Gets the latest creators, arcs and details. Fields you edited stay as they are.">Refresh from {{ comic.source }}</button>
+        {% endif %}
+        <a href="/comic/{{ comic.id }}/repick">Pick a different match</a>
+        <form hx-post="/comic/{{ comic.id }}/cover/upload" hx-encoding="multipart/form-data" hx-swap="none" hx-trigger="change">
+          <label>Replace cover<input type="file" name="cover" accept="image/*" class="sr-only" /></label>
+        </form>
+        <button type="button" class="danger" hx-post="/comic/{{ comic.id }}/delete"
+                hx-confirm="Delete this comic and ALL its copies? This also prunes the series if it becomes empty. No undo.">Delete comic</button>
+      </div>
+    </details>
   </div>
 
-  {% if series %}
-    <p class="mt-1 text-sm text-gray-700">
-      <a href="/series/{{ series.id }}" class="font-semibold text-crawl-dark hover:underline">{{ series.name }}</a>
-      {% if publisher %} · {{ publisher.name }}{% endif %}
-    </p>
-  {% endif %}
-
-  {% if comic.fandom %}
-    <p class="mt-2">
-      <a href="/library?fandom={{ comic.fandom | urlencode }}"
-         class="inline-flex items-center gap-1 rounded-full border-2 border-black bg-crawl-light/40 px-3 py-1 text-xs font-semibold shadow-[2px_2px_0_0_#000] hover:-translate-y-0.5"
-         title="Browse all comics in this fandom">
-        🌌 {{ comic.fandom | title }}
-      </a>
-    </p>
-  {% endif %}
-
-  <dl class="mt-4 grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-    {% if comic.variant %}<dt class="font-semibold">Variant</dt><dd>{{ comic.variant }}</dd>{% endif %}
-    {% if comic.format %}<dt class="font-semibold">Format</dt><dd>{{ comic.format }}</dd>{% endif %}
-    {% if comic.language %}<dt class="font-semibold">Language</dt><dd>{{ comic.language }}</dd>{% endif %}
-    {% if comic.cover_date %}<dt class="font-semibold">Cover date</dt><dd>{{ comic.cover_date }}</dd>{% endif %}
-    {% if comic.timeline %}<dt class="font-semibold">Timeline</dt><dd>{{ comic.timeline }}</dd>{% endif %}
-    {% if comic.era %}<dt class="font-semibold">Era</dt><dd>{{ comic.era }}</dd>{% endif %}
-    {% if comic.canon %}<dt class="font-semibold">Continuity</dt><dd class="capitalize">{{ comic.canon }}</dd>{% endif %}
-    {% if comic.page_count %}<dt class="font-semibold">Pages</dt><dd>{{ comic.page_count }}</dd>{% endif %}
-    {% if comic.isbn_13 %}<dt class="font-semibold">ISBN-13</dt><dd class="font-mono">{{ comic.isbn_13 }}</dd>{% endif %}
-    {% if comic.isbn_10 %}<dt class="font-semibold">ISBN-10</dt><dd class="font-mono">{{ comic.isbn_10 }}</dd>{% endif %}
-    {% if comic.upc %}<dt class="font-semibold">UPC</dt><dd class="font-mono">{{ comic.upc }}</dd>{% endif %}
-    {% if comic.comicvine_id %}<dt class="font-semibold">ComicVine</dt><dd class="font-mono">{{ comic.comicvine_id }}</dd>{% endif %}
-    {% if comic.metron_id %}<dt class="font-semibold">Metron</dt><dd class="font-mono">{{ comic.metron_id }}</dd>{% endif %}
-    {% if comic.cover_price_eur is not none %}<dt class="font-semibold">Cover price</dt><dd>€{{ '%.2f'|format(comic.cover_price_eur) }}</dd>{% endif %}
+  <dl class="facts">
+    {% if comic.variant %}<div><dt>Variant</dt><dd>{{ comic.variant }}</dd></div>{% endif %}
+    {% if comic.format %}<div><dt>Format</dt><dd>{{ comic.format }}</dd></div>{% endif %}
+    {% if comic.language %}<div><dt>Language</dt><dd>{{ comic.language }}</dd></div>{% endif %}
+    {% if comic.cover_date %}<div><dt>Cover date</dt><dd>{{ comic.cover_date }}</dd></div>{% endif %}
+    {% if comic.timeline %}<div><dt>Timeline</dt><dd>{{ comic.timeline }}</dd></div>{% endif %}
+    {% if comic.era %}<div><dt>Era</dt><dd>{{ comic.era }}</dd></div>{% endif %}
+    {% if comic.canon %}<div><dt>Continuity</dt><dd class="capitalize">{{ comic.canon }}</dd></div>{% endif %}
+    {% if comic.page_count %}<div><dt>Pages</dt><dd>{{ comic.page_count }}</dd></div>{% endif %}
+    {% if comic.isbn_13 %}<div><dt>ISBN-13</dt><dd>{{ comic.isbn_13 }}</dd></div>{% endif %}
+    {% if comic.isbn_10 %}<div><dt>ISBN-10</dt><dd>{{ comic.isbn_10 }}</dd></div>{% endif %}
+    {% if comic.upc %}<div><dt>UPC</dt><dd>{{ comic.upc }}</dd></div>{% endif %}
+    {% if comic.comicvine_id %}<div><dt>ComicVine</dt><dd>{{ comic.comicvine_id }}</dd></div>{% endif %}
+    {% if comic.metron_id %}<div><dt>Metron</dt><dd>{{ comic.metron_id }}</dd></div>{% endif %}
+    {% if comic.cover_price_eur is not none %}<div><dt>Cover price</dt><dd>€{{ '%.2f'|format(comic.cover_price_eur) }}</dd></div>{% endif %}
   </dl>
 
   {% if arcs %}
     <div class="mt-4">
-      <p class="text-xs font-semibold uppercase tracking-wide text-gray-600">Story arcs</p>
+      <p class="text-xs font-semibold text-gray-600">Story arcs</p>
       <div class="mt-1 flex flex-wrap gap-1.5">
         {% for arc in arcs %}
           <span class="rounded-full border-2 border-black bg-white px-2.5 py-0.5 text-xs font-semibold">{{ arc }}</span>
@@ -73,8 +69,9 @@ https://starwars.fandom.com/wiki/{{ title.replace(' ', '_')|urlencode }}
 
   {% if collected_entries %}
     <div class="mt-4">
-      <p class="text-xs font-semibold uppercase tracking-wide text-gray-600">Collects</p>
-      <ul class="mt-1 list-inside list-disc text-sm text-gray-800">
+      <details {% if collected_entries|length <= 12 %}open{% endif %}>
+      <summary class="cursor-pointer font-semibold">Collects {{ collected_entries|length }} stor{{ 'y' if collected_entries|length == 1 else 'ies' }}</summary>
+      <ul class="mt-2 list-inside list-disc text-sm text-gray-800 sm:columns-2">
         {% for entry in collected_entries %}
           <li>
             {% if is_wookiee and entry.linkable %}
@@ -89,19 +86,7 @@ https://starwars.fandom.com/wiki/{{ title.replace(' ', '_')|urlencode }}
           </li>
         {% endfor %}
       </ul>
+      </details>
     </div>
-  {% endif %}
-
-  {% if comic.description %}
-    <p class="mt-4 whitespace-pre-line text-sm text-gray-800">{{ comic.description }}</p>
-  {% endif %}
-
-  {% if is_wookiee %}
-    <p class="mt-4 text-xs text-gray-600">
-      <a href="{{ wookiee_url(comic.source_id) }}" target="_blank" rel="noopener noreferrer"
-         class="font-semibold text-crawl-dark hover:underline">
-        ↗ View on Wookieepedia
-      </a>
-    </p>
   {% endif %}
 </div>

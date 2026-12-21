@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from fastapi.testclient import TestClient
 
 from app.main import create_app
@@ -67,7 +69,7 @@ def test_search_no_hits_renders_empty_state():
         _seed(client)
         r = client.get("/search", params={"q": "absolutely-nowhere-zzzz"})
         assert r.status_code == 200
-        assert "NO HITS" in r.text
+        assert "Nothing matches" in r.text
 
 
 def test_search_empty_query_shows_landing():
@@ -87,10 +89,28 @@ def test_suggest_endpoint_returns_top_hits():
         assert "See all results" in r.text
 
 
-def test_suggest_short_query_returns_empty():
+def test_suggest_short_query_offers_actions_only():
     with _client() as client:
         _seed(client)
         # Single-char queries shouldn't trigger broad LIKE scans.
         r = client.get("/search/suggest", params={"q": "B"})
         assert r.status_code == 200
-        assert r.text.strip() == ""
+        assert "Search Bait" not in r.text
+        assert 'href="/add?q=B"' in r.text
+
+
+def test_suggest_finds_series_and_offers_to_add():
+    with _client() as client:
+        _seed(client)
+        r = client.get("/search/suggest", params={"q": "zz no such <b>"})
+        assert "Nothing matches" in r.text and "<b>”" not in r.text
+        client.post("/add/save", data={"title": "SG One", "series": "SG Unique Run", "publisher": "SG"})
+        r = client.get("/search/suggest", params={"q": "unique run"})
+        assert "SG One" in r.text
+        assert re.search(r'href="/series/\d+".*?SG Unique Run', r.text, re.S)
+
+
+def test_add_page_takes_the_search_text():
+    with _client() as client:
+        r = client.get("/add", params={"q": "Saga"})
+        assert 'value="Saga"' in r.text

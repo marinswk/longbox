@@ -20,11 +20,11 @@ def _save(client: TestClient, **data) -> None:
 
 
 def _titles(text: str) -> list[str]:
-    found = re.findall(r'<p class="mt-2 truncate[^>]*>\s*(.*?)\s*</p>', text, re.S)
+    found = re.findall(r'<b title="[^"]*">(.*?)</b>', text)
     return [html.unescape(t) for t in found]
 
 
-def test_next_and_prev_keep_every_filter_sort_and_page_size():
+def test_show_more_keeps_every_filter_and_sort():
     with _client() as client:
         for n in range(3):
             _save(client, title=f"LP & page {n}", series="LP Pages", publisher="LP Pub")
@@ -35,16 +35,19 @@ def test_next_and_prev_keep_every_filter_sort_and_page_size():
         params = {
             "series": "LP Pages", "storage": "LP Box & 1", "read_status": "read",
             "q": "LP & page", "sort": "title_asc", "tracked": "1",
-            "page_size": "1", "group": "series", "page": "2",
+            "page_size": "1", "group": "series",
         }
         for url in ("/library", "/library/grid"):
             r = client.get(url, params=params)
             links = [html.unescape(u) for u in re.findall(r'hx-get="(/library/grid\?[^"]+)"', r.text)]
-            assert len(links) == 2
-            for link, page in zip(links, ("1", "3")):
-                got = {k: v[0] for k, v in parse_qs(urlsplit(link).query).items()}
-                assert got == {**params, "page": page}
-            assert _titles(client.get(links[1]).text) == ["LP & page 2"]
+            assert len(links) == 1
+            got = {k: v[0] for k, v in parse_qs(urlsplit(links[0]).query).items()}
+            assert got == {**params, "page_size": "25"}
+            assert _titles(r.text) == ["LP & page 0"]
+            more = client.get(links[0])
+            assert _titles(more.text) == ["LP & page 0", "LP & page 1", "LP & page 2"]
+            # The browser's address follows, so Back and Reload show the same.
+            assert _titles(client.get(more.headers["HX-Replace-Url"]).text) == _titles(more.text)
 
 
 def test_issues_sort_by_number():
@@ -77,5 +80,5 @@ def test_home_and_stats_count_the_same_series():
         n = len(client.get("/api/export").json()["series"])
 
         def shown(url: str) -> bool:
-            return bool(re.search(rf">\s*{n}\s*<", client.get(url).text))
+            return bool(re.search(rf">\s*{n}\s*<|in {n} series", client.get(url).text))
         assert shown("/") and shown("/stats")

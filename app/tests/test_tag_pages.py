@@ -32,7 +32,7 @@ def test_tags_index_lists_all_tags_with_counts():
 
         r = client.get("/tags")
         assert r.status_code == 200
-        assert "TAGS" in r.text
+        assert "Tags" in r.text
         assert "favorites" in r.text
         assert "must-read" in r.text
         # Each tag links into the filtered library view.
@@ -45,7 +45,7 @@ def test_tags_index_empty_state():
         assert r.status_code == 200
         # Either empty-state copy or just no chips — both are valid.
         # Smoke test: page renders without error and the section heading is there.
-        assert "TAGS" in r.text
+        assert "Tags" in r.text
 
 
 def test_tag_redirect_to_library_filter():

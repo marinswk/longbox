@@ -127,14 +127,14 @@ def test_duplicate_is_found_by_other_isbn_or_source_id(n, saved, looked_up):
     with _client() as client:
         client.post("/add/save", data={"title": f"AE owned {n}", **saved})
         r = client.post("/add/confirm", data={"title": "AE again", **looked_up})
-        assert "YOU ALREADY OWN THIS" in r.text and f"AE owned {n}" in r.text
+        assert "You already own this" in r.text and f"AE owned {n}" in r.text
 
 
 def test_same_id_at_another_source_is_no_duplicate():
     with _client() as client:
         client.post("/add/save", data={"title": "AE src", "source": "openlibrary", "source_id": "AE77"})
         r = client.post("/add/confirm", data={"title": "AE x", "source": "googlebooks", "source_id": "AE77"})
-        assert "YOU ALREADY OWN THIS" not in r.text
+        assert "You already own this" not in r.text
 
 
 @pytest.mark.parametrize("via", ["form", "api"])

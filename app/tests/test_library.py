@@ -108,4 +108,4 @@ def test_library_empty_state_for_impossible_filter():
     with _client() as client:
         r = client.get("/library", params={"publisher": "Definitely Not A Publisher 9999"})
         assert r.status_code == 200
-        assert "EMPTY LONGBOX" in r.text
+        assert "No comics match these filters" in r.text

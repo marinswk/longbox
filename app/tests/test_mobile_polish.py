@@ -29,15 +29,15 @@ def test_base_template_includes_mobile_font_size_rules():
     """iOS Safari zooms in on focus when input font < 16px; the global
     @media rule has to land."""
     with _client() as client:
-        r = client.get("/library")
+        r = client.get("/static/app.css")
         assert "font-size: 16px" in r.text
         # And the display-font scale-down rule.
-        assert ".font-display.text-3xl" in r.text
+        assert "body h1 { font-size: 30px; }" in r.text
 
 
 def test_base_template_exposes_safe_area_utilities():
     with _client() as client:
-        r = client.get("/library")
+        r = client.get("/static/app.css")
         assert ".pb-safe" in r.text
         assert "env(safe-area-inset-bottom)" in r.text
 
@@ -74,8 +74,6 @@ def test_library_page_includes_mobile_filter_drawer_hooks():
         assert 'id="lb-filters-backdrop"' in r.text
         assert 'id="lb-filters-aside"' in r.text
         assert "lb-filters-drawer" in r.text
-        # FAB carries the lg:hidden so it disappears on desktop.
-        assert "lg:hidden" in r.text
 
 
 def test_series_page_includes_mobile_filter_drawer_hooks():
@@ -130,8 +128,7 @@ def test_comic_detail_flash_banner_has_dismiss_button():
 
 
 def test_comic_detail_compact_sidebar_layout_for_mobile():
-    """The cover + sidebar block should be a flex row on mobile (cover
-    next to actions) and a flex column on lg+ (the existing sidebar)."""
+    """Cover and details sit side by side; below 800px they stack."""
     with _client() as client:
         client.post("/add/save", data={
             "title": "P2 Detail", "isbn_13": "9799700000201",
@@ -142,11 +139,11 @@ def test_comic_detail_compact_sidebar_layout_for_mobile():
             if c.get("isbn_13") == "9799700000201"
         )
         page = client.get(f"/comic/{comic_id}").text
-        # Mobile: small cover (w-32). Desktop: full-width inside sidebar (lg:w-full).
-        assert "w-32 flex-none" in page
-        assert "lg:w-full" in page
-        # Secondary actions hide behind a disclosure on mobile.
-        assert "lb-mobile-disclosure" in page
+        assert 'class="hero"' in page
+        assert "@media (max-width: 800px)" in client.get("/static/app.css").text
+        # Rare actions, delete included, sit in the "More" menu.
+        menu = page[page.index('<details class="menu">'):]
+        assert f"/comic/{comic_id}/delete" in menu[:menu.index("</details>")]
 
 
 def test_copies_table_has_responsive_stack_class():
@@ -163,15 +160,13 @@ def test_copies_table_has_responsive_stack_class():
         )
         page = client.get(f"/comic/{comic_id}").text
         assert "lb-stack-mobile" in page
-        # And the CSS rule exists in the base template.
-        assert "table.lb-stack-mobile" in page
+        # And the CSS rule exists.
+        assert "table.lb-stack-mobile" in client.get("/static/app.css").text
 
 
 def test_base_template_includes_responsive_table_css():
     with _client() as client:
-        r = client.get("/library")
-        # The stacked-card responsive table styles live in _base.html so
-        # every page that uses `lb-stack-mobile` benefits.
+        r = client.get("/static/app.css")
         assert "table.lb-stack-mobile" in r.text
 
 

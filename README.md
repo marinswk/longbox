@@ -8,7 +8,7 @@ comic-book-themed UI. Runs as a single Docker container.
 **Stack:** FastAPI · SQLModel + SQLite (aiosqlite) · Alembic · HTMX + Tailwind
 (CDN). No Node / JS build step; one Python process.
 
-**Currently:** 628 passing tests, 13 migrations, single-user / LAN-only by
+**Currently:** 661 passing tests, 13 migrations, single-user / LAN-only by
 design.
 
 ![Home](docs/screenshots/home-desktop.png)
@@ -31,7 +31,7 @@ design.
 | **Missing-issues** | `/missing` aggregates every series's gap list across the whole library, batched into "missing single issues" and "missing TPBs/trades that would close out a series". |
 | **Cleanup** | `/admin` runs an inconsistencies sweep that flags suspect data (wrong-pick comics, prose collected_issues, format vs source mismatch, outlier years). One-click jump into per-comic re-pick. Plus a heavy-lifting **Clean up library** action that re-derives series + auto-links + prunes empties for every comic in one pass. |
 | **Portability** | Full backup `.zip` (data + covers). JSON-only export. CSV export (one-row-per-copy spreadsheet shape + re-importable wizard shape). Restore endpoint. Factory-reset wipe behind a typed confirmation phrase. |
-| **Mobile** | Responsive at 360px. Hamburger nav. Filter bottom-sheet drawer. Fullscreen barcode scanner with corner brackets, torch toggle, haptic feedback. PWA install (web manifest + service worker + offline shell). |
+| **Mobile** | Responsive at 360px. Bottom menu bar. Filter sheet. Fullscreen barcode scanner with corner brackets, torch toggle, haptic feedback. PWA install (web manifest + service worker + offline shell). |
 | **Reading log** | Timeline of read copies grouped by month. |
 
 ### A few more views

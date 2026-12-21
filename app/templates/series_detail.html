@@ -1,177 +1,102 @@
 {% extends "_base.html" %}
+{% import "_lists.html" as lists %}
+{% import "_icons.html" as ui %}
 {% block title %}{{ series.name }} — Longbox{% endblock %}
 {% block content %}
-
-<section class="panel rounded-3xl p-6">
-  <div class="flex items-baseline justify-between gap-4">
-    <h2 class="min-w-0 flex-1 break-words font-display text-3xl tracking-wide">
-      {{ series.name }}
-    </h2>
-    <div class="shrink-0 flex items-center gap-2">
-      {# Wookieepedia link. source_id may carry a `#section` anchor
-         (e.g. "Epic Collection#Legends") to scope gallery extraction;
-         strip it for the wiki URL so the user lands on the umbrella
-         article. #}
-      {% if series.source == 'wookieepedia' and series.source_id %}
-        {% set wiki_article = series.source_id.split('#')[0] %}
-        <a href="https://starwars.fandom.com/wiki/{{ wiki_article|replace(' ', '_')|urlencode }}"
-           target="_blank" rel="noopener noreferrer"
-           title="Open this series' article on Wookieepedia"
-           class="rounded-lg border-2 border-black bg-white px-3 py-1 text-xs font-semibold shadow-[2px_2px_0_0_#000] transition hover:-translate-y-0.5">
-          Wookieepedia ↗
-        </a>
+<a href="/series" id="lb-back" class="back">{{ ui.icon('back', 18) }}<span>Back to series</span></a>
+<div class="headrow">
+  <div>
+    <h1 class="big">{{ series.name }}</h1>
+    <p class="lead">
+      {% if publisher %}{{ publisher.name }}. {% endif %}
+      {% if expected_total %}
+        {% if not missing_count %}You own all {{ expected_total }}, the series is complete.
+        {% else %}You own {{ owned_count }} of {{ expected_total }}, missing {{ missing_text }}.{% endif %}
+      {% else %}
+        {{ extras|length }} comic{{ '' if extras|length == 1 else 's' }}. No issue list yet, so gaps can't be shown.
       {% endif %}
-      <a href="/library?series={{ series.name|urlencode }}"
-         class="rounded-lg border-2 border-black bg-white px-3 py-1 text-xs font-semibold shadow-[2px_2px_0_0_#000] transition hover:-translate-y-0.5">
-        Library →
-      </a>
-    </div>
+    </p>
   </div>
-  {% if publisher %}
-    <p class="mt-1 text-sm text-gray-700">{{ publisher.name }}</p>
-  {% endif %}
-
-  {% if expected_total %}
-  <div class="mt-5">
-    <div class="flex items-baseline justify-between text-sm">
-      <span class="font-semibold">
-        Owned <span class="text-crawl-dark">{{ owned_count }}</span> / {{ expected_total }}
-        {% if missing_count %}
-          <span class="text-gray-500">— missing {{ missing_count }}</span>
-        {% else %}
-          <span class="text-crawl-dark">— complete!</span>
-        {% endif %}
-      </span>
-      <span class="text-xs text-gray-500">{{ progress_pct }}%</span>
+  <details class="menu">
+    <summary class="btn">{{ ui.icon('more', 18) }}More</summary>
+    <div>
+      <a href="/library?series={{ series.name|urlencode }}">Show in library</a>
+      {# source_id may carry a `#section` anchor, which the wiki address drops. #}
+      {% if series.source == 'wookieepedia' and series.source_id %}
+        <a href="https://starwars.fandom.com/wiki/{{ series.source_id.split('#')[0]|replace(' ', '_')|urlencode }}"
+           target="_blank" rel="noopener noreferrer">Open on Wookieepedia</a>
+      {% endif %}
+      <a href="#manage" onclick="document.getElementById('manage').open = true; this.closest('details').open = false">Update, merge or delete</a>
     </div>
-    <div class="mt-2 h-3 w-full overflow-hidden rounded-full border-2 border-black bg-white">
-      <div class="h-full bg-crawl transition-all" style="width: {{ progress_pct }}%"></div>
-    </div>
-  </div>
-  {% else %}
-  <p class="mt-4 text-sm text-gray-600">
-    No issue list pulled yet — link this series to a source below to see
-    what's missing.
-  </p>
-  {% endif %}
-</section>
-
-{% if owned_comics %}
-<section class="panel mt-6 rounded-3xl p-6">
-  <div class="flex items-baseline justify-between">
-    <h3 class="font-display text-2xl tracking-wide">COVERS</h3>
-    <p class="text-xs text-gray-500">{{ owned_comics | length }} owned</p>
-  </div>
-  <ul class="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
-    {% for c in owned_comics %}
-    {% set cover = c.cover_url_local or c.cover_url_remote %}
-    <li>
-      <a href="/comic/{{ c.id }}" class="block panel rounded-xl p-1.5 transition hover:-translate-y-0.5"
-         title="{{ c.title or '(untitled)' }}{% if c.issue_number %} #{{ c.issue_number }}{% endif %}">
-        <div class="aspect-[2/3] w-full overflow-hidden rounded border-2 border-black bg-gray-100">
-          {% if cover %}
-            <img src="{{ cover|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />
-          {% else %}
-            <div class="flex h-full items-center justify-center text-[10px] text-gray-500">no cover</div>
-          {% endif %}
-        </div>
-        {% if c.issue_number %}
-          <p class="mt-1 text-center font-mono text-[11px] text-gray-700">#{{ c.issue_number }}</p>
-        {% endif %}
-      </a>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
+  </details>
+</div>
 
 {% if expected_total %}
-<section class="panel mt-6 rounded-3xl p-6">
-  <h3 class="font-display text-2xl tracking-wide">ISSUES</h3>
-  <ol class="mt-3 space-y-1 text-sm">
-    {% for pair in expected_pairs %}
+<div class="tabs" role="tablist" aria-label="Series view">
+  <button type="button" role="tab" id="tab-books" aria-controls="books" aria-selected="true">My books</button>
+  <button type="button" role="tab" id="tab-checklist" aria-controls="checklist" aria-selected="false" tabindex="-1">Issue checklist</button>
+</div>
+{% endif %}
+
+<section id="books" {% if expected_total %}role="tabpanel" aria-labelledby="tab-books"{% endif %}>
+  <ul class="covers big">
+    {% for slot in shelf %}
+      {% if slot.comic %}
+        <li class="tile">{{ lists.tile(slot.comic, slot.caption) }}</li>
+      {% else %}
+        <li class="tile gap"><span class="cover none">Missing</span><b>Not owned</b><small title="{{ slot.titles|join(', ') }}">{{ slot.caption }}</small></li>
+      {% endif %}
+    {% endfor %}
+    {% if not expected_total %}
+      {% for c in extras %}<li class="tile">{{ lists.tile(c, '#' ~ c.issue_number if c.issue_number else '') }}</li>{% endfor %}
+    {% endif %}
+  </ul>
+  {% if expected_total and extras %}
+    <h2 class="group">Also in this series</h2>
+    <ul class="covers big">
+      {% for c in extras %}<li class="tile">{{ lists.tile(c, '#' ~ c.issue_number if c.issue_number else '') }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+</section>
+
+{% if expected_total %}
+<section id="checklist" role="tabpanel" aria-labelledby="tab-checklist" hidden>
+  {% if numbered %}
+  <p class="count">Filled numbers are in a book you own. Dashed ones are missing.</p>
+  <ol class="numbers">
+    {% for n, pair in numbered %}
       {% set hit = pair.direct or pair.trade %}
-      <li class="flex items-center gap-3 rounded border-2 border-black px-3 py-1.5
-                 {% if hit %}bg-crawl-light/30{% else %}bg-white{% endif %}">
-        <span class="shrink-0 text-base">
-          {% if hit %}✓{% else %}<span class="text-gray-400">○</span>{% endif %}
-        </span>
-        <span class="min-w-0 flex-1 truncate" title="{{ pair.title }}">
-          {% if pair.direct %}
-            <a href="/comic/{{ pair.direct.id }}" class="font-semibold hover:underline">{{ pair.title }}</a>
-          {% elif pair.trade %}
-            <span class="font-semibold text-gray-800">{{ pair.title }}</span>
-            <span class="text-xs text-gray-600">— in
-              <a href="/comic/{{ pair.trade.id }}" class="text-crawl-dark hover:underline">{{ pair.trade.title or '(untitled trade)' }}</a>
-            </span>
-          {% else %}
-            <span class="text-gray-700">{{ pair.title }}</span>
-          {% endif %}
-        </span>
-        {% if pair.direct and pair.direct.cover_date %}
-          <span class="shrink-0 text-xs text-gray-500">{{ pair.direct.cover_date }}</span>
-        {% endif %}
-      </li>
+      <li>{% if hit %}<a href="/comic/{{ hit.id }}" title="{{ pair.title }}, in {{ hit.title or 'your library' }}">{{ n }}</a>{% else %}<span title="{{ pair.title }}, missing" aria-label="{{ n }}, missing">{{ n }}</span>{% endif %}</li>
     {% endfor %}
   </ol>
-</section>
-{% endif %}
-
-{% if canceled_titles %}
-{# Canceled issues — listed but not counted against the progress
-   denominator. The wiki flags these in the publication-date cell
-   ("Cancelled (planned for ...)"). Star Wars 3-D issues 4-7 are
-   the canonical example. #}
-<section class="panel mt-6 rounded-3xl p-6">
-  <h3 class="font-display text-2xl tracking-wide text-gray-600">CANCELED</h3>
-  <p class="mt-1 text-xs text-gray-500">
-    Issues the publisher planned but never released. Not counted
-    against this series' completion progress.
-  </p>
-  <ol class="mt-3 space-y-1 text-sm">
-    {% for t in canceled_titles %}
-      <li class="flex items-center gap-3 rounded border-2 border-black bg-gray-50 px-3 py-1.5">
-        <span class="shrink-0 text-base text-gray-400">⊘</span>
-        <span class="min-w-0 flex-1 truncate text-gray-600 line-through" title="{{ t }}">
-          {{ t }}
-        </span>
-        <span class="shrink-0 rounded-full bg-gray-300 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-700">
-          canceled
-        </span>
+  {% endif %}
+  {% if specials %}
+  {% if numbered %}<h2 class="group">Specials</h2>{% endif %}
+  <ul class="checks">
+    {% for pair in specials %}
+      {% set hit = pair.direct or pair.trade %}
+      <li>
+        <span>{{ pair.title }}</span>
+        {% if pair.direct %}<a href="/comic/{{ hit.id }}">Owned</a>
+        {% elif hit %}<a href="/comic/{{ hit.id }}">In {{ hit.title or 'a book you own' }}</a>
+        {% else %}<small>Missing</small>{% endif %}
       </li>
-    {% endfor %}
-  </ol>
-</section>
-{% endif %}
-
-{% if extras %}
-<section class="panel mt-6 rounded-3xl p-6">
-  <h3 class="font-display text-2xl tracking-wide">OTHER OWNED</h3>
-  <p class="mt-1 text-xs text-gray-600">
-    Comics in this series that aren't part of the upstream issue list
-    (one-shots, specials, trades, etc.).
-  </p>
-  <ul class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-    {% for c in extras %}
-    {% set cover = c.cover_url_local or c.cover_url_remote %}
-    <li>
-      <a href="/comic/{{ c.id }}" class="block panel rounded-2xl p-2 transition hover:-translate-y-0.5">
-        <div class="aspect-[2/3] w-full overflow-hidden rounded border-2 border-black bg-gray-100">
-          {% if cover %}<img src="{{ cover|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />{% endif %}
-        </div>
-        <p class="mt-1 truncate text-xs font-semibold" title="{{ c.title or '(untitled)' }}">
-          {{ c.title or '(untitled)' }}{% if c.issue_number %} #{{ c.issue_number }}{% endif %}
-        </p>
-      </a>
-    </li>
     {% endfor %}
   </ul>
+  {% endif %}
+  {% if canceled_titles %}
+  <h2 class="group">Canceled</h2>
+  <p class="count">Planned but never published, so they don't count as missing.</p>
+  <ul class="checks">{% for t in canceled_titles %}<li><s>{{ t }}</s></li>{% endfor %}</ul>
+  {% endif %}
 </section>
 {% endif %}
 
-<section class="panel mt-6 rounded-3xl p-6">
-  <h3 class="font-display text-2xl tracking-wide">REFRESH FROM SOURCE</h3>
-
+<details id="manage" class="manage" {% if not expected_total %}open{% endif %}>
+  <summary>Update, merge or delete this series</summary>
+  <div class="grid gap-8 pb-6">
+    <section>
+      <h3 class="text-lg font-semibold">Refresh from source</h3>
   {% if series.source and series.source_id %}
     {# Happy path: the series already knows its upstream. One-click
        refresh, no inputs to fill. The form just resubmits the saved
@@ -187,8 +112,8 @@
       <input type="hidden" name="source" value="{{ series.source }}" />
       <input type="hidden" name="source_id" value="{{ series.source_id }}" />
       <button type="submit"
-              class="rounded-lg border-4 border-black bg-crawl px-5 py-2 text-sm font-semibold text-black shadow-[3px_3px_0_0_#000] transition hover:-translate-y-0.5">
-        ↻ Pull issues
+              class="rounded-lg border-4 border-black bg-crawl px-5 py-2 text-sm font-semibold text-black transition">
+        Pull issues
       </button>
     </form>
     <details class="mt-3 text-xs text-gray-600">
@@ -197,7 +122,7 @@
             hx-post="/series/{{ series.id }}/refresh"
             hx-swap="none">
         <label class="block">
-          <span class="text-xs font-semibold uppercase">Source</span>
+          <span class="text-xs font-semibold">Source</span>
           <select name="source"
                   class="mt-1 w-full rounded-lg border-2 border-black bg-white px-3 py-2 text-sm">
             <option value="wookieepedia" {% if series.source == 'wookieepedia' %}selected{% endif %}>Wookieepedia</option>
@@ -206,12 +131,12 @@
           </select>
         </label>
         <label class="block">
-          <span class="text-xs font-semibold uppercase">Series ID / article title</span>
+          <span class="text-xs font-semibold">Series ID / article title</span>
           <input type="text" name="source_id" value="{{ series.source_id }}"
                  class="mt-1 w-full rounded-lg border-2 border-black px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-crawl" />
         </label>
         <button type="submit"
-                class="self-end rounded-lg border-4 border-black bg-crawl px-5 py-2 text-sm font-semibold text-black shadow-[3px_3px_0_0_#000] transition hover:-translate-y-0.5">
+                class="self-end rounded-lg border-4 border-black bg-crawl px-5 py-2 text-sm font-semibold text-black transition">
           Pull issues
         </button>
       </form>
@@ -230,8 +155,8 @@
           hx-post="/series/{{ series.id }}/auto-link"
           hx-swap="none">
       <button type="submit"
-              class="rounded-lg border-4 border-black bg-crawl px-5 py-2 text-sm font-semibold text-black shadow-[3px_3px_0_0_#000] transition hover:-translate-y-0.5">
-        ↻ Pull issues automatically
+              class="rounded-lg border-4 border-black bg-crawl px-5 py-2 text-sm font-semibold text-black transition">
+        Pull issues automatically
       </button>
     </form>
     <details class="mt-3 text-xs text-gray-600">
@@ -240,7 +165,7 @@
             hx-post="/series/{{ series.id }}/refresh"
             hx-swap="none">
         <label class="block">
-          <span class="text-xs font-semibold uppercase">Source</span>
+          <span class="text-xs font-semibold">Source</span>
           <select name="source"
                   class="mt-1 w-full rounded-lg border-2 border-black bg-white px-3 py-2 text-sm">
             <option value="wookieepedia" selected>Wookieepedia</option>
@@ -249,46 +174,22 @@
           </select>
         </label>
         <label class="block">
-          <span class="text-xs font-semibold uppercase">Series ID / article title</span>
+          <span class="text-xs font-semibold">Series ID / article title</span>
           <input type="text" name="source_id" value="{{ series.name }}"
                  placeholder="e.g. Star Wars: Jedi Knights, or 42537 for CV/Metron"
                  class="mt-1 w-full rounded-lg border-2 border-black px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-crawl" />
         </label>
         <button type="submit"
-                class="self-end rounded-lg border-4 border-black bg-crawl px-5 py-2 text-sm font-semibold text-black shadow-[3px_3px_0_0_#000] transition hover:-translate-y-0.5">
+                class="self-end rounded-lg border-4 border-black bg-crawl px-5 py-2 text-sm font-semibold text-black transition">
           Pull issues
         </button>
       </form>
     </details>
   {% endif %}
-</section>
-
-{# Delete the series outright. Useful for inferred / stub series the
-   user doesn't want to track. Comics keep their library entries
-   (their primary series_id is cleared and ComicSeries links drop);
-   only the Series row + classification goes away. #}
-<section class="panel mt-6 rounded-3xl p-6">
-  <h3 class="font-display text-2xl tracking-wide">DELETE SERIES</h3>
-  <p class="mt-2 text-sm text-gray-700">
-    Removes this series row and unlinks every comic from it. The
-    comics themselves stay in your library; they just lose their
-    membership in <strong>{{ series.name }}</strong>. No undo.
-  </p>
-  <form class="mt-3"
-        hx-post="/series/{{ series.id }}/delete"
-        hx-swap="none"
-        hx-confirm="Delete the series '{{ series.name }}'? Every linked comic stays in your library but loses this series membership. No undo.">
-    <input type="hidden" name="confirm" value="yes" />
-    <button type="submit"
-            class="rounded-lg border-4 border-black bg-red-500 px-4 py-2 text-sm font-semibold text-white shadow-[3px_3px_0_0_#000] transition hover:-translate-y-0.5 hover:bg-red-600">
-      🗑 Delete this series
-    </button>
-  </form>
-</section>
-
-{% if other_series %}
-<section class="panel mt-6 rounded-3xl p-6">
-  <h3 class="font-display text-2xl tracking-wide">MERGE INTO ANOTHER SERIES</h3>
+    </section>
+    {% if other_series %}
+    <section>
+      <h3 class="text-lg font-semibold">Merge into another series</h3>
   <p class="mt-2 text-sm text-gray-700">
     Move every comic in <strong>{{ series.name }}</strong> into another
     series, then delete this one. Useful for collapsing duplicates that
@@ -302,7 +203,7 @@
         hx-swap="none"
         hx-confirm="This will reassign every comic in '{{ series.name }}' to the target series and DELETE this series row. Continue?">
     <label class="block">
-      <span class="text-xs font-semibold uppercase">Target series</span>
+      <span class="text-xs font-semibold">Target series</span>
       <select name="target_id" required
               class="mt-1 w-full rounded-lg border-2 border-black bg-white px-3 py-2 text-sm">
         <option value="">— pick the survivor —</option>
@@ -312,11 +213,30 @@
       </select>
     </label>
     <button type="submit"
-            class="self-end rounded-lg border-4 border-black bg-white px-5 py-2 text-sm font-semibold text-red-700 shadow-[3px_3px_0_0_#000] transition hover:-translate-y-0.5">
-      ⚠ Merge &amp; delete this row
+            class="self-end rounded-lg border-4 border-black bg-white px-5 py-2 text-sm font-semibold text-red-700 transition">
+      Merge &amp; delete this row
     </button>
   </form>
-</section>
-{% endif %}
-
+    </section>
+    {% endif %}
+    <section>
+      <h3 class="text-lg font-semibold">Delete series</h3>
+  <p class="mt-2 text-sm text-gray-700">
+    Removes this series row and unlinks every comic from it. The
+    comics themselves stay in your library; they just lose their
+    membership in <strong>{{ series.name }}</strong>. No undo.
+  </p>
+  <form class="mt-3"
+        hx-post="/series/{{ series.id }}/delete"
+        hx-swap="none"
+        hx-confirm="Delete the series '{{ series.name }}'? Every linked comic stays in your library but loses this series membership. No undo.">
+    <input type="hidden" name="confirm" value="yes" />
+    <button type="submit"
+            class="rounded-lg border-4 border-black bg-red-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-600">
+      Delete this series
+    </button>
+  </form>
+    </section>
+  </div>
+</details>
 {% endblock %}
