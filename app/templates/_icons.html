@@ -1,0 +1,17 @@
+{% macro icon(name, size=20) -%}
+{%- set d = {
+  'home': 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+  'library': 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  'series': 'M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4',
+  'stats': 'M5 20V11M12 20V4M19 20v-6',
+  'more': 'M5 12h.01M12 12h.01M19 12h.01',
+  'plus': 'M12 5v14M5 12h14',
+  'search': 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM20 20l-4-4',
+  'scan': 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8v8M12 8v8M16 8v8',
+  'filter': 'M4 6h16M7 12h10M10 18h4',
+  'check': 'M5 12l5 5 9-10',
+  'back': 'M15 5l-7 7 7 7',
+  'close': 'M6 6l12 12M18 6L6 18',
+} -%}
+<svg aria-hidden="true" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ 3 if name == 'more' else 2 }}" stroke-linecap="round" stroke-linejoin="round"><path d="{{ d[name] }}"/></svg>
+{%- endmacro %}

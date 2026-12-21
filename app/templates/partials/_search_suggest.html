@@ -1,25 +1,38 @@
+{% import "_icons.html" as ui %}
 {% if items %}
-<ul class="absolute right-0 top-full z-20 mt-1 w-80 max-w-[90vw] overflow-hidden rounded-lg border-2 border-black bg-white text-sm shadow-[4px_4px_0_0_#000]">
-  {% for it in items %}
-    {% set comic = it.comic %}
-    <li class="border-b border-gray-200 last:border-b-0">
-      <a href="/comic/{{ comic.id }}" class="flex items-center gap-2 px-3 py-2 hover:bg-crawl-light/30">
-        <span class="min-w-0 flex-1">
-          <span class="block truncate font-semibold" title="{{ comic.title or (it.series.name if it.series else '(untitled)') }}">
-            {{ comic.title or (it.series.name if it.series else '(untitled)') }}{% if comic.issue_number %} #{{ comic.issue_number }}{% endif %}
-          </span>
-          {% if it.series and it.series.name != comic.title %}
-            <span class="block truncate text-xs text-gray-600">{{ it.series.name }}</span>
-          {% endif %}
-        </span>
-      </a>
-    </li>
-  {% endfor %}
-  <li class="border-t-2 border-black bg-gray-50">
-    <a href="/search?q={{ q|urlencode }}"
-       class="block px-3 py-2 text-center text-xs font-semibold uppercase tracking-wide text-crawl-dark hover:bg-crawl-light/30">
-      See all results →
-    </a>
-  </li>
-</ul>
+<h3><span>Comics</span><span>{% if total > items|length %}{{ items|length }} of {{ total }}{% endif %}</span></h3>
+{% for it in items %}
+  {% set comic = it.comic %}
+  {% set cover = comic.cover_url_local or comic.cover_url_remote %}
+  {% set name = comic.title or (it.series.name if it.series else '(untitled)') %}
+  <a href="/comic/{{ comic.id }}">
+    {% if cover %}<img class="cover" src="{{ cover|thumb(160) }}" alt="" />{% else %}<i>{{ ui.icon('library') }}</i>{% endif %}
+    <span>
+      <b>{{ name }}{% if comic.issue_number %} #{{ comic.issue_number }}{% endif %}</b>
+      <small>{% if it.series and it.series.name != comic.title %}{{ it.series.name }}{% endif %}{% if comic.cover_date %}{% if it.series and it.series.name != comic.title %}, {% endif %}{{ comic.cover_date.year }}{% endif %}</small>
+    </span>
+  </a>
+{% endfor %}
+{% endif %}
+{% if series %}
+<h3>Series</h3>
+{% for s, n in series %}
+  <a href="/series/{{ s.id }}"><i>{{ ui.icon('series') }}</i><span><b>{{ s.name }}</b></span><small>{{ n }} comic{{ '' if n == 1 else 's' }}</small></a>
+{% endfor %}
+{% endif %}
+{% if creators %}
+<h3>Creators</h3>
+{% for name, n in creators %}
+  <a href="/search?q={{ name|urlencode }}"><i>{{ ui.icon('search') }}</i><span><b>{{ name }}</b></span><small>{{ n }} comic{{ '' if n == 1 else 's' }}</small></a>
+{% endfor %}
+{% endif %}
+{% if q and not (items or series or creators) %}<h3>Nothing matches “{{ q }}”</h3>{% endif %}
+<h3>{{ 'Actions' if q else 'Go to' }}</h3>
+{% if total %}
+  <a href="/search?q={{ q|urlencode }}"><i>{{ ui.icon('library') }}</i><span><b>See all results</b></span></a>
+{% endif %}
+<a href="/add{% if q %}?q={{ q|urlencode }}{% endif %}"><i>{{ ui.icon('plus') }}</i><span><b>Add {% if q %}a comic called “{{ q }}”{% else %}a comic{% endif %}</b></span></a>
+{% if not q %}
+  <a href="/library"><i>{{ ui.icon('library') }}</i><span><b>Library</b></span></a>
+  <a href="/missing/issues"><i>{{ ui.icon('series') }}</i><span><b>Missing issues</b></span></a>
 {% endif %}

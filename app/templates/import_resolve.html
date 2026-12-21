@@ -3,12 +3,12 @@
 {% block content %}
 
 <p class="text-xs">
-  <a href="/admin#import" class="text-crawl-dark hover:underline">← Back to Admin</a>
+  <a href="/admin#import" class="text-crawl-dark hover:underline">← Back to settings</a>
 </p>
 
 <div class="mt-2 flex flex-wrap items-baseline justify-between gap-3">
   <div>
-    <h2 class="font-display text-3xl tracking-wide">RESOLVE</h2>
+    <h2 class="font-display text-3xl">Resolve</h2>
     <p class="mt-1 text-sm text-gray-600">
       Step 4 of 5 — for each row we'll search the configured sources and
       surface candidates. Pick the right hit, skip rows you don't want, or
@@ -16,7 +16,7 @@
     </p>
   </div>
   <a href="/admin/import/csv/{{ session.token }}/config"
-     class="rounded-lg border-2 border-black bg-white px-3 py-1.5 text-xs font-semibold shadow-[2px_2px_0_0_#000]">
+     class="rounded-lg border-2 border-black bg-white px-3 py-1.5 text-xs font-semibold">
     ← Back to config
   </a>
 </div>
@@ -73,7 +73,7 @@
       // option lands on the visible page when the card first renders.
       let initial = 0;
       cands.forEach((el, idx) => {
-        if (el.classList.contains('bg-crawl/30') || el.querySelector('button.bg-crawl')) {
+        if (el.classList.contains('bg-crawl/15') || el.querySelector('button.bg-crawl')) {
           initial = Math.floor(idx / pageSize);
         }
       });
@@ -109,7 +109,7 @@
 <div id="lb-import-progress"
      class="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center p-4 pb-safe">
   <div id="lb-import-progress-inner"
-       class="pointer-events-auto w-full max-w-4xl rounded-2xl border-4 border-black bg-paper p-4 shadow-[6px_6px_0_0_#000]">
+       class="pointer-events-auto w-full max-w-4xl rounded-2xl border-4 border-black bg-paper p-4">
     {% include "partials/_import_progress.html" %}
   </div>
 </div>

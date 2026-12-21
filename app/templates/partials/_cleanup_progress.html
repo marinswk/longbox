@@ -8,12 +8,12 @@
      hx-get="/library/cleanup/status"
      hx-trigger="load delay:2s"
      hx-swap="outerHTML"
-     class="mt-4 rounded-2xl border-2 border-black bg-paper-warm/50 p-4 shadow-[3px_3px_0_0_#000]">
+     class="mt-4 rounded-2xl border-2 border-black bg-paper-warm/50 p-4">
   <div class="flex items-baseline justify-between gap-3">
-    <p class="font-display text-lg tracking-wide text-crawl-dark">
-      CLEANING UP LIBRARY
+    <p class="font-display text-lg text-crawl-dark">
+      Cleaning up library
     </p>
-    <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-600">
+    <p class="text-xs font-semibold text-gray-600">
       {% if p.phase_index %}Step {{ p.phase_index }} / {{ p.phase_count }} · {% endif %}{{ p.elapsed }}s
     </p>
   </div>
@@ -24,25 +24,25 @@
   <p class="mt-1 text-xs text-gray-600">
     {{ p.done }} / {{ p.total }} ({{ p.pct }}%)
   </p>
-  <p class="mt-2 text-[11px] text-gray-500">
+  <p class="mt-2 text-xs text-gray-500">
     Keep this page open — you can browse in another tab while it runs.
   </p>
 </div>
 {% else %}
 <div id="cleanup-progress"
-     class="mt-4 rounded-2xl border-2 border-black bg-crawl-light/30 p-4 shadow-[3px_3px_0_0_#000]">
+     class="mt-4 rounded-2xl border-2 border-black bg-crawl-light/30 p-4">
   <div class="flex items-baseline justify-between gap-3">
-    <p class="font-display text-lg tracking-wide text-crawl-dark">
+    <p class="font-display text-lg text-crawl-dark">
       {% if p.phase == 'Failed' %}CLEANUP FAILED{% else %}CLEANUP FINISHED{% endif %}
     </p>
     <div class="flex items-baseline gap-2">
-      <span class="text-[11px] font-semibold uppercase tracking-wide text-gray-600">
+      <span class="text-xs font-semibold text-gray-600">
         {{ p.elapsed }}s
       </span>
       <button type="button"
               onclick="document.getElementById('cleanup-progress').remove()"
               aria-label="Dismiss"
-              class="rounded border-2 border-black bg-white px-1.5 leading-none font-bold shadow-[1px_1px_0_0_#000] hover:bg-paper">
+              class="rounded border-2 border-black bg-white px-1.5 leading-none font-bold hover:bg-paper">
         ✕
       </button>
     </div>
@@ -64,14 +64,14 @@
     <summary class="cursor-pointer text-xs font-semibold text-crawl-dark">
       {{ p.errors|length }} issue{{ '' if p.errors|length == 1 else 's' }} logged
     </summary>
-    <ul class="mt-1 max-h-40 overflow-y-auto space-y-0.5 text-[11px] text-gray-600">
+    <ul class="mt-1 max-h-40 overflow-y-auto space-y-0.5 text-xs text-gray-600">
       {% for e in p.errors %}
       <li class="truncate" title="{{ e }}">• {{ e }}</li>
       {% endfor %}
     </ul>
   </details>
   {% endif %}
-  <p class="mt-3 text-[11px] text-gray-500">
+  <p class="mt-3 text-xs text-gray-500">
     <a href="/series" class="font-semibold text-crawl-dark hover:underline">Reload</a>
     to see the updated series.
   </p>

@@ -15,7 +15,7 @@ feature.
   manual `alembic upgrade head` needed.
 - **HTMX + Tailwind (CDN)** — no Node build. Templates ship as static
   Jinja2 files with `hx-*` attributes for partial swaps. Tailwind v3
-  via the play CDN with a runtime config block in `_base.html`.
+  via the play CDN with its config in `static/theme.js`.
 - **httpx** for upstream API clients (ComicVine, Metron, Wookieepedia,
   Open Library).
 
@@ -91,13 +91,15 @@ app/
 │   └── errors.py                UpstreamRateLimit exception
 │
 ├── templates/          Jinja2
-│   ├── _base.html      layout shell, nav, drawer, mobile CSS,
+│   ├── _base.html      page frame: side menu, phone bar, search dialog,
 │   │                   service worker registration
+│   ├── _lists.html     macros: covers, filter tags, "Show more", facets
+│   ├── _icons.html     the inline SVG icons
 │   ├── partials/       reusable bits (cards, modals, drawers, picker tiles)
 │   └── *.html          one file per top-level page
 │
-├── static/             tiny static assets (SVG icons only)
-└── tests/              pytest suite (628 tests across 71 files)
+├── static/             theme.js (Tailwind palette), app.css, app.js, icons
+└── tests/              pytest suite (661 tests across 73 files)
 
 alembic/versions/       0001 → 0013 sequential migrations
 .githooks/pre-commit    prompt-injection marker scan (opt-in via core.hooksPath)

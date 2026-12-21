@@ -25,6 +25,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from collections import Counter, defaultdict
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
@@ -39,7 +40,9 @@ from app.db import get_session
 from app.models import Comic, Publisher, Series
 from app.services import comicvine, metron, wookieepedia
 from app.services.errors import UpstreamRateLimit
+from app.services.list_filters import active_filters, page_address
 from app.services.series_progress import compute_progress, match_owned, parse_canceled, parse_expected
+from app.services.series_shelf import Labels, build_shelf
 from app.templating import templates
 
 # Map of source-name -> async fetcher that takes a source_id (article
@@ -123,21 +126,11 @@ async def _load(session: AsyncSession, series_id: int) -> dict:
     )
     other_series = list(others_result.all())
 
-    # Flat owned-comics list for the cover collage at the top of the page.
-    # Prefer the direct issue match; fall back to the trade that collects it.
-    # `extras` (one-shots, FCBD, etc.) come last so they're still surfaced.
-    seen_ids: set[int] = set()
-    owned_comics: list[Comic] = []
-    for pair in pairs:
-        c = pair.direct or pair.trade
-        if c is not None and c.id not in seen_ids:
-            owned_comics.append(c)
-            seen_ids.add(c.id)
-    for c in extras:
-        if c.id not in seen_ids:
-            owned_comics.append(c)
-            seen_ids.add(c.id)
-
+    labels = Labels(expected, series.name)
+    missing = [p.title for p in pairs if not (p.direct or p.trade)]
+    missing.sort(key=lambda title: labels.number(title) is None)
+    # The checklist: the numbered run as a grid, anything else as a list.
+    numbered = [(labels.number(p.title), p) for p in pairs]
     canceled = parse_canceled(series)
     return {
         "series": series,
@@ -148,7 +141,10 @@ async def _load(session: AsyncSession, series_id: int) -> dict:
         "missing_count": max(0, len(expected) - owned),
         "canceled_titles": canceled,
         "extras": extras,
-        "owned_comics": owned_comics,
+        "shelf": build_shelf(pairs, labels),
+        "missing_text": labels.join(missing),
+        "numbered": [(n, p) for n, p in numbered if n is not None],
+        "specials": [p for n, p in numbered if n is None],
         "progress_pct": progress_pct,
         "other_series": other_series,
     }
@@ -165,7 +161,7 @@ async def series_index(
     sort: str = Query(default="name_asc"),
     group: str = Query(default="none"),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=24, ge=1, le=100),
+    page_size: int = Query(default=24, ge=1, le=5000),
 ) -> HTMLResponse:
     if sort not in _SORT_VALUES:
         sort = "name_asc"
@@ -197,7 +193,7 @@ async def series_index_grid(
     sort: str = Query(default="name_asc"),
     group: str = Query(default="none"),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=24, ge=1, le=100),
+    page_size: int = Query(default=24, ge=1, le=5000),
 ) -> HTMLResponse:
     if sort not in _SORT_VALUES:
         sort = "name_asc"
@@ -213,6 +209,7 @@ async def series_index_grid(
     )
     return templates.TemplateResponse(
         request, "partials/_series_grid.html", ctx,
+        headers=page_address("/series", ctx["page_query"], page_size),
     )
 
 
@@ -787,6 +784,14 @@ def _group_series_rows(rows: list[dict], how: str) -> list[dict]:
     return [{"label": k, "items": v} for k, v in sorted(buckets.items(), key=lambda kv: kv[0] or "")]
 
 
+_FILTER_LABELS = {
+    "q": lambda v: f"“{v}”",
+    "status": {"complete": "Complete", "in_progress": "In progress",
+               "untracked": "No issue list"}.__getitem__,
+    "fandom": str.title, "publisher": str,
+}
+
+
 async def _build_series_index(
     session: AsyncSession,
     *,
@@ -868,7 +873,15 @@ async def _build_series_index(
             fan_facets[r["fandom"]] += 1
         status_facets[r["status"]] += 1
 
+    params = {
+        "publisher": publishers, "fandom": fandoms, "status": statuses,
+        "q": [q] if q else [], "sort": sort, "group": group,
+    }
     return {
+        "series_total": (await session.exec(select(func.count(Series.id)))).one(),
+        "shown": min(page * page_size, total),
+        "page_query": urlencode(params, doseq=True),
+        "active_filters": active_filters("/series", params, _FILTER_LABELS),
         "rows": page_rows,
         "total": total,
         "page": page,

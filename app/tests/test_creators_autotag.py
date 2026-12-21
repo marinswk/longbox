@@ -100,7 +100,7 @@ def test_save_from_wookieepedia_persists_creators_and_auto_tags():
 
         page = client.get(f"/comic/{cid}").text
         # Creators block rendered with all seven roles.
-        assert "CREATORS" in page
+        assert "Creators" in page
         assert "Marc Guggenheim" in page
         assert "Clayton Cowles" in page
         assert "Rahzzah" in page

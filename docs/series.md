@@ -24,42 +24,35 @@ Top-nav **Series**. Card grid of every series in your collection with:
   grid. 1 cover fills the tile, 2 split horizontally, 3 use one big +
   two small, 4+ fall back to the clean 2×2.
 - **Name** (2-line clamp)
-- **Publisher** + **Fandom** badge (fandom is derived from the most
-  common `Comic.fandom` across the series's comics)
-- **Status** — complete / in progress / untracked
-- **Progress** — `owned / expected` + percentage when an issue list
-  exists; otherwise `N comics · untracked`
+- **Progress** — "Complete, 53 issues", or "68 of 80 issues" with a bar when an
+  issue list exists; otherwise the number of comics
 
-Same filter sidebar / drawer pattern as `/library`. Sort options: name
-A→Z, name Z→A, most comics first, most complete first.
+Same **Filters** panel, filter tags and **Show more** as `/library`. Sort by
+name, number of comics, completeness or date added.
 
 ## `/series/{id}` detail page
 
-Top: series name + publisher + progress bar.
+Top: series name, publisher and a sentence such as "You own 68 of 80, missing
+33–43 and Annual 3." Then two tabs:
 
-Then:
+- **My books** — your books in issue order, each with the issues it covers
+  ("Issues 1–14"). Every run of missing issues gets one empty slot where the
+  book would stand. Annuals and one-shots follow the numbered run; books
+  outside the issue list come last under "Also in this series".
+- **Issue checklist** — every number: filled ones link to the book that has
+  them, dashed ones are missing. Specials and canceled issues are listed
+  below. The list is **de-duplicated and naturally sorted**, because
+  Wookieepedia sometimes lists an issue twice and orders rows by collection.
 
-- **COVERS** — clickable poster grid of every owned comic in the
-  series. Auto-hidden if you don't own anything yet.
-- **ISSUES** — the expected list with per-issue owned / missing
-  indicators. Owned issues link to their `/comic/{id}` page; missing
-  issues are shown as plain text. The list is **de-duplicated and
-  naturally sorted** — Wookieepedia issue tables sometimes list an
-  issue twice (once per overlapping TPB grouping) and order rows by
-  collection rather than issue number, so a raw copy would show
-  "issue 9 after issue 11" and double-count. Numbered issues sort
-  ascending; un-numbered specials (Ashcan, Annual, FCBD one-shots)
-  trail the numbered run.
-- **REFRESH FROM SOURCE** — form to (re)pull the issue list from
-  Wookieepedia / ComicVine / Metron. The series's source + source_id
-  get persisted so the next refresh is one click.
-- **MERGE** — single dropdown of every other series. Picking a target +
-  submit reassigns every comic in this series to the target, copies any
-  missing source/source_id/issue-list data to the target if it was
-  empty, and deletes this series row. Useful when you have legitimate
-  same-name series with different publishers; Longbox now dedups
-  same-name rows automatically at startup, but this UI lets you collapse
-  edge cases by hand.
+**Update, merge or delete this series** at the bottom of the page (also under
+**More**) holds:
+
+- **Refresh from source** — (re)pull the issue list from Wookieepedia /
+  ComicVine / Metron. The source is remembered, so next time is one click.
+- **Merge into another series** — moves every comic to the series you pick,
+  fills in source and issue list if that one had none, and deletes this row.
+  Same-name rows are merged automatically at startup; this is for the rest.
+- **Delete series** — your comics stay in the library.
 
 ## Source-aware refresh
 

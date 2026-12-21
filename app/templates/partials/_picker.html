@@ -1,7 +1,7 @@
 <div class="panel rounded-3xl p-6">
   {% if rate_limited %}
     <div class="mb-4 rounded-lg border-2 border-black bg-crawl-light/50 p-3 text-xs">
-      <p class="font-semibold uppercase tracking-wide">⚠ Some sources rate-limited</p>
+      <p class="font-semibold">Some sources rate-limited</p>
       <p class="mt-1 text-gray-700">
         {% for src in rate_limited %}<span class="font-mono">{{ src }}</span>{{ ", " if not loop.last }}{% endfor %}
         — only cached results are shown for these. Try again in a few minutes for fresh data.
@@ -10,7 +10,7 @@
   {% endif %}
   {% if unreachable %}
     <div class="mb-4 rounded-lg border-2 border-red-700 bg-red-50 p-3 text-xs">
-      <p class="font-semibold uppercase tracking-wide text-red-800">⚠ Some sources unreachable</p>
+      <p class="font-semibold text-red-800">Some sources unreachable</p>
       <p class="mt-1 text-gray-700">
         {% for src in unreachable %}<span class="font-mono">{{ src }}</span>{{ ", " if not loop.last }}{% endfor %}
         — couldn't connect (the service may be down or overloaded). Results
@@ -65,13 +65,13 @@
         <input type="hidden" name="upc" value="{{ identifier }}" />
       {% endif %}
       <button type="submit"
-              class="rounded-lg border-4 border-black bg-crawl px-5 py-2 font-semibold text-black shadow-[3px_3px_0_0_#000] transition hover:-translate-y-0.5">
+              class="rounded-lg border-4 border-black bg-crawl px-5 py-2 font-semibold text-black transition">
         Enter manually →
       </button>
     </form>
     {% endif %}
   {% else %}
-    <h3 class="font-display text-2xl tracking-wide">PICK ONE</h3>
+    <h3 class="font-display text-2xl">Pick one</h3>
     <p class="mt-1 text-sm text-gray-600">
       {% if text_search %}
         {{ total }} result{{ '' if total == 1 else 's' }} for
@@ -93,7 +93,7 @@
           {% endif %}
           <div class="min-w-0 flex-1">
             {% set merged = (c.raw or {}).get('merged_from') %}
-            <p class="text-xs font-semibold uppercase tracking-wide text-crawl-dark">
+            <p class="text-xs font-semibold text-crawl-dark">
               {% if merged %}{{ merged | map('replace', 'googlebooks', 'Google Books') | map('replace', 'openlibrary', 'Open Library') | join(' + ') }}{% else %}{{ c.source }}{% endif %}
             </p>
             <p class="truncate font-semibold" title="{{ c.title or c.series or '(untitled)' }}">{{ c.title or c.series or '(untitled)' }}</p>
@@ -136,7 +136,7 @@
           <input type="hidden" name="cover_url_remote" value="{{ c.cover_url or '' }}" />
           <button
             type="submit"
-            class="w-full rounded-lg border-2 border-black bg-crawl px-4 py-2 text-sm font-semibold text-black shadow-[3px_3px_0_0_#000] transition hover:-translate-y-0.5"
+            class="w-full rounded-lg border-2 border-black bg-crawl px-4 py-2 text-sm font-semibold text-black transition"
           >
             Pick this one →
           </button>
@@ -158,7 +158,7 @@
         <button type="button"
                 hx-get="/add/text-search?q={{ q|urlencode }}&page={{ page - 1 }}{{ src_qs }}"
                 hx-target="#flow" hx-swap="innerHTML"
-                class="rounded-lg border-2 border-black bg-white px-3 py-1 font-semibold shadow-[2px_2px_0_0_#000] transition hover:-translate-y-0.5">
+                class="rounded-lg border-2 border-black bg-white px-3 py-1 font-semibold transition">
           ‹ Prev
         </button>
       {% endif %}
@@ -167,7 +167,7 @@
         <button type="button"
                 hx-get="/add/text-search?q={{ q|urlencode }}&page={{ page + 1 }}{{ src_qs }}"
                 hx-target="#flow" hx-swap="innerHTML"
-                class="rounded-lg border-2 border-black bg-white px-3 py-1 font-semibold shadow-[2px_2px_0_0_#000] transition hover:-translate-y-0.5">
+                class="rounded-lg border-2 border-black bg-white px-3 py-1 font-semibold transition">
           Next ›
         </button>
       {% endif %}

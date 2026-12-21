@@ -4,6 +4,8 @@ duplicate detection uses it, and the library card surfaces it.
 
 from __future__ import annotations
 
+import re
+
 from fastapi.testclient import TestClient
 
 from app.main import create_app
@@ -66,10 +68,10 @@ def test_duplicate_detection_by_upc():
         # Confirm with same UPC → duplicate prompt.
         r = client.post("/add/confirm", data={"title": "Dup UPC Test", "upc": upc})
         assert r.status_code == 200
-        assert "YOU ALREADY OWN THIS" in r.text
+        assert "You already own this" in r.text
 
 
-def test_library_card_shows_upc():
+def test_comic_page_shows_upc():
     upc = "76194131234500333"
     with _client() as client:
         client.post(
@@ -77,9 +79,9 @@ def test_library_card_shows_upc():
             data={"title": "Visible UPC", "upc": upc,
                   "publisher": "P", "series": "Visible UPC Series"},
         )
-        r = client.get("/library")
+        found = client.get("/search", params={"q": upc}).text
+        r = client.get(re.search(r'href="(/comic/\d+)"', found)[1])
         assert r.status_code == 200
-        # The card renders a UPC <p> with the digits in monospace.
         assert "UPC" in r.text
         assert upc in r.text
 

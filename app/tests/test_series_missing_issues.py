@@ -734,7 +734,7 @@ def test_refresh_series_pulls_issue_list_and_persists():
 
         page = client.get(f"/series/{sid}").text
         # Header line shows owned 2 / 5.
-        assert "2</span> / 5" in page or "Owned " in page
+        assert "You own 2 of 5" in page
         # Owned issues are rendered with a checkmark + comic link.
         assert "Test Knights 1" in page
         assert "Test Knights 3" in page
@@ -756,8 +756,8 @@ def test_series_page_handles_no_expected_issues_yet():
         assert r.status_code == 200
         # No issue list pulled yet — the empty-state copy and refresh form
         # should be visible.
-        assert "No issue list pulled yet" in r.text
-        assert "REFRESH FROM SOURCE" in r.text
+        assert "No issue list yet" in r.text
+        assert "Refresh from source" in r.text
 
 
 def test_refresh_rejects_unsupported_source():
@@ -807,7 +807,7 @@ def test_trade_collecting_issues_credits_series_progress():
 
         page = client.get(f"/series/{sid}").text
         # 3 of 5 expected issues credited via the trade.
-        assert "Owned <span class=\"text-crawl-dark\">3</span> / 5" in page
+        assert "You own 3 of 5" in page
         # Trade-credited rows mention the trade title.
         assert "in" in page
         assert "Test Knights Vol. 1" in page

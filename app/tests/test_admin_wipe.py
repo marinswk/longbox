@@ -159,7 +159,7 @@ def test_admin_page_includes_danger_zone_with_wipe_form():
     with _client() as client:
         r = client.get("/admin")
         assert r.status_code == 200
-        assert "DANGER ZONE" in r.text
+        assert "Danger zone" in r.text
         assert 'hx-post="/admin/wipe"' in r.text
         assert "WIPE EVERYTHING" in r.text  # confirmation phrase visible
         # Sub-nav anchor present.

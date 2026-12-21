@@ -11,7 +11,7 @@ Self-hosted comic-collection manager. Single Python container behind
 Docker. SQLite + cover image files persisted in `/data`. No multi-user,
 no auth, no cloud. LAN deploy via Portainer.
 
-Currently **628 passing tests** across 71 files. Last shipped: variant
+Currently **661 passing tests** across 73 files. Last shipped: variant
 cover tracking (per-Copy), Wookieepedia parser polish (year disambiguator,
 {{Book}} infobox, movie-adaptation umbrella routing), series-progress
 matcher hardening (one comic → one expected entry; no host-book credit
@@ -97,8 +97,7 @@ asyncio.run(main())
 1. New router file in `app/routers/foo.py`
 2. Import + `app.include_router(foo.router)` in `app/main.py`
 3. New template `app/templates/foo.html` extending `_base.html`
-4. Add a nav link in `_base.html` (desktop + mobile drawer both — DRY
-   via the template's `for href, label in [...]` block)
+4. Add it to `main_nav` or `more_nav` in `_base.html` (feeds both menus)
 5. Test file `app/tests/test_foo.py`
 
 ### Add a new metadata source
@@ -140,9 +139,10 @@ full layout.
   `translate_format()` (used everywhere, not just import).
 - **`app/services/wipe.py`** — factory reset. Truncate order matters
   (FK constraints).
-- **`app/templates/_base.html`** — global CSS rules (mobile font-size,
-  safe-area utilities, hamburger drawer, filter drawer, responsive-
-  table, display-font scaling). Almost every mobile concern lives here.
+- **`app/templates/_base.html`** — page frame: side menu, phone bar, "More"
+  menu, search dialog, install help. Lists share the macros in `_lists.html`.
+- **`app/services/series_shelf.py`** — the series page's order of books, its
+  "missing" slots and labels such as "33–43 and Annual 3".
 
 ---
 
@@ -182,7 +182,14 @@ truth for this.
 - **Templates use HTMX over JavaScript** whenever a partial swap will
   do. Inline JS only for state machines that can't be expressed as
   HTMX (scanner, filter drawer, bulk-edit selection).
-- **CSS lives in `_base.html`** for cross-page concerns; per-template
+- **The look ("Gallery")**: dark, covers first, yellow only for the main
+  button and ticked boxes. Colours: `app/static/theme.js` maps the utility
+  classes (`bg-white` = raised surface, `border-black` = hairline); shared
+  classes (`.btn`, `.covers`, `.tile`, `.tags`, `.menu`) are in
+  `app/static/app.css`. Tailwind's CDN loads after that file and resets plain
+  `h1`/`h2`, so write `body h1` or use a class. Link both through
+  `static_url()`. Sentence case, no emoji in the interface.
+- **CSS lives in `app/static/app.css`** for cross-page concerns; per-template
   `<style>` blocks only when the styles really only apply to one page
   (e.g. library filter sidebar details/summary rotation).
 - **Naming**: lowercase snake_case for fields. Display layer
@@ -239,7 +246,7 @@ truth for this.
 
 All four phases shipped. The app:
 - Renders at 360px wide cleanly
-- Has a hamburger nav drawer
+- Has a bottom bar (Home, Library, Add, Series, More) instead of the side menu
 - Has bottom-sheet filter drawers on `/library` + `/series`
 - Has dismissable flash banners + safe-area-inset
 - Has a fullscreen barcode scanner with torch + haptic

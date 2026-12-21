@@ -225,7 +225,7 @@ def test_covered_by_section_lists_parent_omnibuses_on_child_detail():
 
         r = client.get(f"/comic/{tpb}")
         assert r.status_code == 200
-        assert "COVERED BY" in r.text
+        assert "Covered by" in r.text
         assert f'href="/comic/{omni}"' in r.text
 
 

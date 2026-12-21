@@ -2,16 +2,16 @@
    of the meta column so the user always sees which series this
    comic belongs to and can attach additional ones. #}
 <div id="comic-series-section" class="rounded-2xl border-2 border-black bg-paper-warm/40 p-3">
-  <p class="text-xs font-semibold uppercase tracking-wide text-gray-600">
+  <p class="text-xs font-semibold text-gray-600">
     Series
   </p>
   {% if series_rows %}
   <ul class="mt-1 flex flex-wrap items-center gap-1.5">
     {% for s, is_primary in series_rows %}
-    <li class="inline-flex items-center gap-1 rounded-full border-2 border-black bg-white px-2 py-0.5 text-xs font-semibold shadow-[2px_2px_0_0_#000]">
+    <li class="inline-flex items-center gap-1 rounded-full border-2 border-black bg-white px-2 py-0.5 text-xs font-semibold">
       <a href="/series/{{ s.id }}" class="hover:underline">{{ s.name }}</a>
       {% if is_primary %}
-        <span class="rounded bg-crawl px-1 text-[9px] font-bold uppercase text-black">primary</span>
+        <span class="rounded bg-crawl px-1 text-xs font-bold text-black">primary</span>
       {% else %}
         <form hx-post="/comic/{{ comic_id }}/series/{{ s.id }}/delete"
               hx-target="#comic-series-section"
@@ -32,7 +32,7 @@
 
   <div class="mt-2">
     <label class="block">
-      <span class="text-[10px] font-semibold uppercase">Add to another series</span>
+      <span class="text-xs font-semibold">Add to another series</span>
       <input type="text"
              placeholder="Type a series name…"
              autocomplete="off"
@@ -55,8 +55,8 @@
         hx-confirm="Re-run series inference from this comic's collected_issues? Existing series stay; empty stale ones get pruned."
         hx-swap="none">
     <button type="submit"
-            class="w-full rounded-md border-2 border-black bg-white px-2 py-1 text-[10px] font-semibold uppercase tracking-wide shadow-[2px_2px_0_0_#000] hover:bg-paper">
-      ↻ Re-derive series from collected issues
+            class="w-full rounded-md border-2 border-black bg-white px-2 py-1 text-xs font-semibold hover:bg-paper">
+      Re-derive series from collected issues
     </button>
   </form>
 </div>

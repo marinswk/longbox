@@ -211,5 +211,5 @@ def test_comic_detail_renders_contains_section():
         r = client.get(f"/comic/{cid}")
         assert r.status_code == 200
         assert 'id="contains-section"' in r.text
-        assert "CONTAINS" in r.text
+        assert "Contains" in r.text
         assert "Type a title" in r.text

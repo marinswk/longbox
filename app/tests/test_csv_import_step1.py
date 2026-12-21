@@ -130,7 +130,7 @@ def test_upload_form_is_reachable():
     with _client() as client:
         r = client.get("/admin/import/csv")
         assert r.status_code == 200
-        assert "IMPORT FROM CSV" in r.text
+        assert "Import from CSV" in r.text
 
 
 def test_admin_page_links_to_import_wizard():
@@ -139,7 +139,7 @@ def test_admin_page_links_to_import_wizard():
         r = client.get("/admin")
         assert r.status_code == 200
         assert 'href="/admin/import/csv"' in r.text
-        assert "IMPORT" in r.text
+        assert "Import" in r.text
         # Sub-nav pills should be present.
         for anchor in ("#backup", "#restore", "#export", "#import", "#cleanup"):
             assert f'href="{anchor}"' in r.text
@@ -170,4 +170,4 @@ def test_map_page_renders_for_uploaded_session():
         token = asyncio.run(_token())
         r = client.get(f"/admin/import/csv/{token}/map")
         assert r.status_code == 200
-        assert "MAP COLUMNS" in r.text
+        assert "Map columns" in r.text

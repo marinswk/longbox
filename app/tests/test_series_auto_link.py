@@ -276,7 +276,7 @@ def test_series_page_renders_one_click_button_when_source_known():
 
         r = client.get(f"/series/{comic.series_id}")
         assert r.status_code == 200
-        assert "↻ Pull issues" in r.text
+        assert "Pull issues" in r.text
         # The change-source disclosure exists but is collapsed.
         assert "Change source / ID" in r.text
 

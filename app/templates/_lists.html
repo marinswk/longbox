@@ -1,0 +1,61 @@
+{# Pieces shared by the library and series lists. #}
+{% import "_icons.html" as ui %}
+
+{% macro cover_img(comic, name, width=400) -%}
+{%- set url = comic.cover_url_local or comic.cover_url_remote -%}
+{% if url %}<img class="cover" src="{{ url|thumb(width) }}" alt="" loading="lazy" />{% else %}<span class="cover none">{{ name }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro tile(comic, sub='') -%}
+{%- set name = comic.title or '(untitled)' -%}
+<a href="/comic/{{ comic.id }}">{{ cover_img(comic, name) }}<b title="{{ name }}">{{ name }}</b>{% if sub %}<small title="{{ sub }}">{{ sub }}</small>{% endif %}</a>
+{%- endmacro %}
+
+{% macro active_filters(filters, clear_url) -%}
+{% if filters %}
+<div class="tags">
+  {% for f in filters %}<a href="{{ f.url }}" aria-label="Remove filter {{ f.label }}">{{ f.label }}{{ ui.icon('close', 14) }}</a>{% endfor %}
+  <a class="clear" href="{{ clear_url }}">Clear all</a>
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro show_more(base, page_query, shown, total, step, target) -%}
+{% if total > step or shown < total %}
+<div class="more">
+  <p>Showing {{ shown }} of {{ total }}</p>
+  <div class="meter"><div style="width: {{ (100 * shown / total)|round(1) }}%"></div></div>
+  {% if shown < total %}
+  <button type="button" class="btn" hx-get="{{ base }}?{{ page_query }}&page_size={{ shown + step }}"
+          hx-target="{{ target }}" hx-swap="innerHTML">Show {{ [step, total - shown]|min }} more</button>
+  {% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro sheet_head(clear_url) -%}
+<div class="sheet-head"><h2>Filters</h2><a href="{{ clear_url }}">Clear all</a></div>
+{%- endmacro %}
+
+{% macro checkboxes(legend, field, options, chosen, open=false, titled=false, searchable=false) -%}
+{% if options %}
+<details class="lb-filter" {% if open or chosen %}open{% endif %}>
+  <summary><span>{{ legend }}{% if chosen %} ({{ chosen|length }}){% endif %}</span></summary>
+  {% if searchable and options|length > 12 %}
+  <input type="text" placeholder="Find in this list" aria-label="Find in {{ legend }}" oninput="lbFilterList(this)" class="mb-2 h-10 w-full rounded-lg border px-3 text-sm" />
+  {% endif %}
+  <ul class="lb-facet-list">
+    {# The ticked ones first, so they can't hide further down the list. #}
+    {% set ticked = [] %}{% set others = [] %}
+    {% for o in options %}{% set _ = (ticked if o[0] in chosen else others).append(o) %}{% endfor %}
+    {% for name, n in ticked + others %}
+    <li data-name="{{ name|string|lower }}"><label>
+      <input type="checkbox" name="{{ field }}" value="{{ name }}" {% if name in chosen %}checked{% endif %} />
+      <span class="lb-facet-label" title="{{ name }}">{{ name|title if titled else name }}</span>
+      <span class="lb-facet-count">{{ n }}</span>
+    </label></li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
+{%- endmacro %}

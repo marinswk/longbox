@@ -45,7 +45,7 @@ def test_stats_page_renders_and_includes_data():
         )
         r = client.get("/stats")
         assert r.status_code == 200
-        assert "BY THE NUMBERS" in r.text
+        assert "<h1>Stats</h1>" in r.text
         data = _stats_data(r.text)
         assert data["totals"]["comics"] >= 2
         assert data["totals"]["publishers"] >= 2
@@ -125,7 +125,7 @@ def test_series_progress_aggregate_lists_complete_in_progress_untracked():
         for k in ("complete", "in_progress", "untracked", "total"):
             assert k in sp
         assert sp["total"] == sp["complete"] + sp["in_progress"] + sp["untracked"]
-        assert "SERIES PROGRESS" in r.text
+        assert "Series progress" in r.text
 
 
 def test_donut_slices_are_wired_to_library_filters():
@@ -137,22 +137,10 @@ def test_donut_slices_are_wired_to_library_filters():
               series="Wire Series", publisher="Wire Pub")
         r = client.get("/stats")
         assert r.status_code == 200
-        # read_status donut is always rendered (data is present from any save).
-        assert "donut('chart-read'" in r.text and "'read_status')" in r.text
-        # condition has no library filter — it's the only donut without a third arg.
-        assert "donut('chart-condition'" in r.text
-        # The click handler exists and points at /library.
-        assert "/library?" in r.text
-
-
-def test_chart_palette_is_crawl_not_hulk():
-    with _client() as client:
-        _save(client, title="Pal #1", isbn_13="9782000000601",
-              series="Pal Series", publisher="Pal Pub")
-        r = client.get("/stats")
-        assert r.status_code == 200
-        assert "#3ea135" not in r.text
-        assert "#FFE81F" in r.text
+        assert 'id="chart-read"' in r.text and 'id="chart-condition"' in r.text
+        # A fandom row links to its comics; condition has no library filter.
+        assert 'href="/library?' in r.text
+        assert 'href="/library?condition' not in r.text
 
 
 def test_stats_payload_has_no_money_keys():

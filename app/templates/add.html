@@ -23,7 +23,7 @@
 </script>
 
 <section class="panel rounded-3xl p-8">
-  <h2 class="font-display text-4xl tracking-wide">ADD A COMIC</h2>
+  <h2 class="font-display text-4xl">Add a comic</h2>
   <p class="mt-2 text-gray-600">
     Type or paste an <strong>ISBN</strong> (10 or 13 digits), a single-issue
     <strong>UPC barcode</strong> (12 or 17 digits), or a <strong>ComicVine /
@@ -53,21 +53,21 @@
     />
     <button
       type="submit"
-      class="rounded-lg border-4 border-black bg-crawl px-6 py-3 font-semibold text-black shadow-[4px_4px_0_0_#000] transition hover:-translate-y-0.5"
+      class="rounded-lg border-4 border-black bg-crawl px-6 py-3 font-semibold text-black transition"
     >
       Look up
     </button>
     <button
       type="button"
       id="scan-toggle"
-      class="rounded-lg border-4 border-black bg-white px-6 py-3 font-semibold text-black shadow-[4px_4px_0_0_#000] transition hover:-translate-y-0.5"
+      class="rounded-lg border-4 border-black bg-white px-6 py-3 font-semibold text-black transition"
     >
-      📷 Scan
+      Scan
     </button>
   </form>
 
   {# Fullscreen scanner overlay. Hidden by default; revealed when the
-     "📷 Scan" button is tapped. Built as a fixed-position div so it
+     "Scan" button is tapped. Built as a fixed-position div so it
      covers the entire viewport on mobile (most useful) and acts as a
      centered modal on desktop. #}
   <div id="scanner-overlay"
@@ -99,19 +99,19 @@
       {# Torch toggle: hidden until the camera reports it can change
          torch state via MediaStreamTrack.getCapabilities(). #}
       <button type="button" id="scanner-torch" hidden
-              class="rounded-lg border-4 border-black bg-white px-5 py-2 font-semibold text-black shadow-[3px_3px_0_0_#000]">
-        💡 Light
+              class="rounded-lg border-4 border-black bg-white px-5 py-2 font-semibold text-black">
+        Light
       </button>
       <button type="button" id="scanner-close"
-              class="rounded-lg border-4 border-black bg-crawl px-5 py-2 font-semibold text-black shadow-[3px_3px_0_0_#000]">
+              class="rounded-lg border-4 border-black bg-crawl px-5 py-2 font-semibold text-black">
         ✕ Close
       </button>
     </div>
   </div>
 
   {# ─────────────────────────  Free-text search  ───────────────────────── #}
-  <details class="mt-6 rounded-xl border-2 border-black bg-paper-warm/40 p-4 text-sm">
-    <summary class="cursor-pointer font-semibold uppercase tracking-wide">
+  <details class="mt-6 rounded-xl border-2 border-black bg-paper-warm/40 p-4 text-sm" {% if q %}open{% endif %}>
+    <summary class="cursor-pointer font-semibold">
       Or search by title / series
     </summary>
     <p class="mt-2 text-xs text-gray-600">
@@ -128,15 +128,15 @@
     >
       {# Per-source toggles. Configured sources start checked; an
          unconfigured source (no API key) is disabled with a hint and
-         can't be selected until its key is set on the Admin page. #}
+         can't be selected until its key is set in Settings. #}
       <fieldset class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        <span class="text-xs font-semibold uppercase text-gray-600">Search across:</span>
+        <span class="text-xs font-semibold text-gray-600">Search across:</span>
         {% for s in search_sources %}
         <label class="inline-flex items-center gap-1.5 text-xs {{ 'text-gray-400' if not s.configured else '' }}"
-               {% if not s.configured %}title="No API key — set it on the Admin page to enable."{% endif %}>
+               {% if not s.configured %}title="No API key — set it in Settings to enable."{% endif %}>
           <input type="checkbox" name="sources" value="{{ s.key }}" class="lb-mini-tap"
                  {% if s.configured %}checked{% else %}disabled{% endif %} />
-          {{ s.name }}{% if not s.configured %} <span class="text-[10px]">(no key)</span>{% endif %}
+          {{ s.name }}{% if not s.configured %} <span class="text-xs">(no key)</span>{% endif %}
         </label>
         {% endfor %}
       </fieldset>
@@ -144,13 +144,14 @@
         <input
           type="text"
           name="q"
+          value="{{ q }}"
           autocomplete="off"
           placeholder="Saga, Y The Last Man, Brian K. Vaughan…"
           class="flex-1 rounded-lg border-2 border-black px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-crawl"
         />
         <button
           type="submit"
-          class="rounded-lg border-2 border-black bg-crawl px-5 py-2.5 text-sm font-semibold text-black shadow-[3px_3px_0_0_#000] transition hover:-translate-y-0.5"
+          class="rounded-lg border-2 border-black bg-crawl px-5 py-2.5 text-sm font-semibold text-black transition"
         >
           Search
         </button>
@@ -197,7 +198,7 @@
 <div id="flow-backdrop" class="lb-sheet-backdrop hidden" onclick="lbExitScanSheetMode()"></div>
 <button id="flow-sheet-close" type="button"
         onclick="lbExitScanSheetMode()"
-        class="fixed right-4 z-50 hidden rounded-lg border-4 border-black bg-crawl px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000]"
+        class="fixed right-4 z-50 hidden rounded-lg border-4 border-black bg-crawl px-3 py-2 text-sm font-semibold"
         style="top: calc(env(safe-area-inset-top, 0px) + 1rem);">
   ✕ Close
 </button>
@@ -357,7 +358,7 @@
       firing = false;
       torchOn = false;
       torchBt.hidden = true;
-      torchBt.textContent = '💡 Light';
+      torchBt.textContent = 'Light';
       hideOverlay();
     }
 
@@ -529,7 +530,7 @@
         if (!track) return;
         torchOn = !torchOn;
         await track.applyConstraints({ advanced: [{ torch: torchOn }] });
-        torchBt.textContent = torchOn ? '💡 Light · on' : '💡 Light';
+        torchBt.textContent = torchOn ? 'Light · on' : 'Light';
       } catch {
         setMsg('Couldn\'t toggle torch on this device.', 'error');
       }
@@ -595,6 +596,11 @@
     }
 
     toggle.addEventListener('click', () => (busy ? stop() : start()));
+    // The "Scan" button at the top of every page links to /add?scan=1.
+    if (new URLSearchParams(location.search).has('scan')) {
+      history.replaceState(null, '', '/add');
+      window.addEventListener('load', () => toggle.click());
+    }
     closeBt.addEventListener('click', stop);
     torchBt.addEventListener('click', toggleTorch);
 

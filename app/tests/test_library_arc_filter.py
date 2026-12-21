@@ -77,7 +77,7 @@ def test_arc_dropdown_renders_when_arcs_exist():
         r = client.get("/library")
         assert "Story arc" in r.text
         assert 'name="arc"' in r.text
-        assert "All arcs" in r.text
+        assert 'name="arc"' in r.text
         assert "War of the Test" in r.text
 
 

@@ -1,5 +1,5 @@
 <div class="panel rounded-3xl p-6">
-  <h3 class="font-display text-2xl tracking-wide">CONFIRM</h3>
+  <h3 class="font-display text-2xl">Confirm</h3>
   <p class="mt-1 text-sm text-gray-600">
     Review and tweak the metadata before saving. It needs a title or a series;
     anything else can stay blank.
@@ -38,7 +38,7 @@
      tiles pushes the picker past the panel and the WHOLE PAGE gets
      a horizontal scrollbar. #}
   <fieldset class="mt-4 min-w-0">
-    <legend class="text-xs font-semibold uppercase tracking-wide">Variant cover</legend>
+    <legend class="text-xs font-semibold">Variant cover</legend>
     <div id="variant-picker" class="mt-2 flex gap-2 overflow-x-auto pb-2 min-w-0 max-w-full">
       <label class="lb-variant-tile group flex flex-none cursor-pointer flex-col items-center"
              data-url="{{ fields.cover_url_remote or '' }}"
@@ -49,7 +49,7 @@
         {% else %}
           <div class="h-24 w-16 rounded border-2 border-black bg-gray-100"></div>
         {% endif %}
-        <span class="mt-1 max-w-[6rem] truncate text-[10px] text-gray-700" title="Standard cover">Standard</span>
+        <span class="mt-1 max-w-[6rem] truncate text-xs text-gray-700" title="Standard cover">Standard</span>
       </label>
       {% for v in cover_variants %}
       <label class="lb-variant-tile group flex flex-none cursor-pointer flex-col items-center"
@@ -57,7 +57,7 @@
              data-label="{{ v.label }}">
         <input type="radio" name="lb_variant_choice" value="{{ loop.index }}" class="sr-only" />
         <img src="{{ v.url }}" alt="" class="h-24 w-16 rounded border-2 border-black object-cover transition group-[:has(:checked)]:ring-4 group-[:has(:checked)]:ring-crawl" loading="lazy" />
-        <span class="mt-1 max-w-[6rem] truncate text-[10px] text-gray-700" title="{{ v.label }}">{{ v.label }}</span>
+        <span class="mt-1 max-w-[6rem] truncate text-xs text-gray-700" title="{{ v.label }}">{{ v.label }}</span>
       </label>
       {% endfor %}
     </div>
@@ -72,7 +72,7 @@
     <input type="hidden" name="variant_cover_url" value="" />
     {% macro field(name, label, value, type='text', placeholder='', list='') -%}
       <label class="block">
-        <span class="text-xs font-semibold uppercase">{{ label }}</span>
+        <span class="text-xs font-semibold">{{ label }}</span>
         <input type="{{ type }}" name="{{ name }}" value="{{ value or '' }}" placeholder="{{ placeholder }}"
                {% if list %}list="{{ list }}" autocomplete="off"{% endif %}
                class="mt-1 w-full rounded-lg border-2 border-black px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-crawl" />
@@ -102,13 +102,13 @@
     </div>
 
     <label class="block">
-      <span class="text-xs font-semibold uppercase">Cover URL (remote)</span>
+      <span class="text-xs font-semibold">Cover URL (remote)</span>
       <input type="url" name="cover_url_remote" value="{{ fields.cover_url_remote or '' }}"
              class="mt-1 w-full rounded-lg border-2 border-black px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-crawl" />
     </label>
 
     <label class="block">
-      <span class="text-xs font-semibold uppercase">Description</span>
+      <span class="text-xs font-semibold">Description</span>
       <textarea name="description" rows="3"
                 class="mt-1 w-full rounded-lg border-2 border-black px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-crawl">{{ fields.description or '' }}</textarea>
     </label>
@@ -123,12 +123,12 @@
 
     <div class="flex flex-wrap items-end gap-3 pt-2">
       <label class="block">
-        <span class="text-xs font-semibold uppercase">Price paid (EUR)</span>
+        <span class="text-xs font-semibold">Price paid (EUR)</span>
         <input type="number" step="0.01" min="0" name="price_paid_eur" placeholder="optional"
                class="mt-1 w-40 rounded-lg border-2 border-black px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-crawl" />
       </label>
       <button type="submit"
-              class="ml-auto rounded-lg border-4 border-black bg-crawl px-6 py-2 font-semibold text-black shadow-[4px_4px_0_0_#000] transition hover:-translate-y-0.5">
+              class="ml-auto rounded-lg border-4 border-black bg-crawl px-6 py-2 font-semibold text-black transition">
         Save to collection
       </button>
     </div>

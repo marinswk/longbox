@@ -1,23 +1,25 @@
 # Library
 
-`/library` is the main browse view. Every comic in your collection
-renders as a card with cover, title, series, publisher, copies count,
-and either a series-progress bar (if the parent series has an issue list)
-or its UPC.
+`/library` is the main browse view: a wall of covers with title and series
+under each. The line above it says how many comics you see ("199 of 359
+comics").
 
 ## Filters
 
-The sidebar (or bottom-sheet drawer on mobile, accessed via the **🎛
-Filters** FAB) has these facets:
+**Filters** opens a panel (from the right on wide screens, from the bottom on
+phones). The list changes while you tick; **Show N comics** closes the panel.
+Every filter in use also shows as a tag above the covers: tap a tag to remove
+it, or **Clear all**.
 
 | Filter | Type | Notes |
 |---|---|---|
 | Search | substring | Matches `Comic.title` and `Series.name`. |
+| Also show comics I don't own | checkbox | Books you only track, such as the volumes inside an omnibus. |
 | Group by | dropdown | none / series / publisher / year. Affects grid grouping. |
 | Fandom | multi-checkbox | Open by default since it's the highest-signal filter. |
 | Publisher | multi-checkbox | |
-| Series | dropdown | Single-select (long lists; usually you want one at a time). |
-| Story arc | dropdown | Single-select. |
+| Series | multi-checkbox + search | |
+| Story arc | multi-checkbox + search | |
 | Year | multi-checkbox | Sorted newest-first regardless of count. |
 | Format | multi-checkbox | trade paperback, hardcover, omnibus, single issue, graphic novel. |
 | Continuity | multi-checkbox | canon / legends. |
@@ -29,24 +31,22 @@ Filters** FAB) has these facets:
 Each section is a `<details>` element — collapses on click. Open by
 default if any value in that facet is currently selected.
 
-**Clear all** in the sidebar header drops every filter.
+## Sort and "Show more"
 
-## Sort + pagination
-
-Sort isn't a top-level control on `/library` — comics show newest first
-by default (most recently added). Pagination via the prev/next buttons
-at the bottom of the grid. 24 cards per page; bumpable via `?page_size=`
-(capped at 100).
+The sort box is next to **Filters**. 24 covers load first; **Show more** adds
+24. The page address always describes what is on screen (filters, sort, how
+many), so opening a comic and going back lands on the same spot, and a link
+can be bookmarked.
 
 ## Bulk edit
 
-Each card has a small checkbox in its top-right corner. Tap any to
-reveal a floating action bar at the bottom of the page:
+**Select** puts a tick box on every cover. Tick any to get the action bar at
+the bottom of the page:
 
 ```
 [N selected] [Storage] [Format] [Continuity] [Era]
              [Add tags] [Remove tags] [☐ Mark first copy read]
-                                              [Clear] [Apply]
+                                              [Cancel] [Delete…] [Apply]
 ```
 
 What each field does:

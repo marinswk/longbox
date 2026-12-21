@@ -275,6 +275,6 @@ def test_get_commit_shows_preflight_summary():
         # Don't pick anything — both rows stay pending.
         r = client.get(f"/admin/import/csv/{token}/commit")
         assert r.status_code == 200
-        assert "CONFIRM" in r.text
+        assert "Confirm" in r.text
         # Pre-flight page warns if any rows are still pending search.
         assert "still pending" in r.text

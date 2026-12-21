@@ -2,7 +2,7 @@
 {% block title %}Tags — Longbox{% endblock %}
 {% block content %}
 
-<h2 class="font-display text-3xl tracking-wide">TAGS</h2>
+<h1>Tags</h1>
 
 {% if tags %}
 <p class="mt-2 text-sm text-gray-600">
@@ -15,7 +15,7 @@
     {% for t in tags %}
     <li>
       <a href="/library?tag={{ t.name | urlencode }}"
-         class="inline-flex items-center gap-2 rounded-full border-2 border-black bg-white px-3 py-1 text-sm font-semibold shadow-[2px_2px_0_0_#000] transition hover:-translate-y-0.5 hover:bg-paper-warm">
+         class="inline-flex items-center gap-2 rounded-full border-2 border-black bg-white px-3 py-1 text-sm font-semibold transition hover:bg-paper-warm">
         <span>{{ t.name }}</span>
         <span class="rounded-full bg-crawl px-2 text-xs font-bold text-black">{{ t.count }}</span>
       </a>

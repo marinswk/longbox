@@ -10,7 +10,8 @@ Filters (all repeatable query params):
   - year   (cover_date year)
   - q      (substring on title)
 Grouping: group=none|series|publisher|year (default none = flat grid).
-Pagination: page, page_size (default 24, capped at 100).
+Pagination: page, page_size (default 24). "Show more" asks for page 1 again
+with a larger page_size, so the address always describes what is on screen.
 """
 
 from __future__ import annotations
@@ -30,13 +31,14 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.db import get_session
 from app.models import Comic, ComicArc, ComicTag, Copy, Publisher, Series, StoryArc, Tag
-from app.services.series_progress import compute_progress
+from app.services.list_filters import active_filters, page_address
 from app.templating import templates
 
 router = APIRouter(tags=["library"])
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
+MAX_PAGE_SIZE = 5000
 GROUP_VALUES = {"none", "series", "publisher", "year"}
 
 # User-facing sort modes for the library grid. Maps to ORDER BY
@@ -52,6 +54,23 @@ SORT_VALUES = {
     "cover_date_desc",
     "series_asc",       # by series name, then issue_number for stable order
 }
+
+
+# Which query parameters show up as removable tags, and what a value says.
+FILTER_LABELS = {
+    "q": lambda v: f"“{v}”", "read_status": str.title, "fandom": str.title,
+    "publisher": str, "format": str.title, "series": str, "arc": str,
+    "year": str, "canon": str.title, "era": str.title, "tag": str,
+    "storage": str, "tracked": lambda v: "Including not owned",
+}
+
+
+async def _library_total(session: AsyncSession, include_tracked: bool) -> int:
+    """How many comics there are before any filter."""
+    stmt = select(func.count(Comic.id))
+    if not include_tracked:
+        stmt = stmt.where(Comic.id.in_(select(Copy.comic_id)))
+    return (await session.exec(stmt)).one()
 
 
 def _issue_order() -> list:
@@ -307,15 +326,6 @@ async def _query_page(
     for it in items:
         it["copies"] = counts.get(it["comic"].id, 0)
 
-    # Per-series completion progress, only for series with a refreshed
-    # issue list. Comics whose series isn't in this dict simply render
-    # without a progress bar.
-    series_ids = [it["comic"].series_id for it in items if it["comic"].series_id]
-    progress = await compute_progress(session, list(set(series_ids)))
-    for it in items:
-        sid = it["comic"].series_id
-        it["progress"] = progress.get(sid) if sid else None
-
     return items, int(total)
 
 
@@ -359,20 +369,23 @@ def _grid_context(
     fandoms=(),
     include_tracked: bool = False,
     sort: str = "added_desc",
+    library_total: int = 0,
 ) -> dict:
-    # Everything but the page number, for the Prev / Next links.
-    page_query = urlencode({
+    # Everything but the page size, for "Show more" and the page address.
+    params = {
         "publisher": publishers, "series": series_names, "year": years,
         "tag": tag_names, "format": formats, "canon": canons, "era": eras,
         "arc": arcs, "read_status": read_statuses, "storage": storages,
         "fandom": fandoms, "q": [q] if q else [], "group": group,
         "sort": sort, "tracked": ["1"] if include_tracked else [],
-        "page_size": page_size,
-    }, doseq=True)
+    }
     return {
+        "library_total": library_total,
+        "shown": min(page * page_size, total),
+        "active_filters": active_filters("/library", params, FILTER_LABELS),
         "include_tracked": include_tracked,
         "sort": sort,
-        "page_query": page_query,
+        "page_query": urlencode(params, doseq=True),
         "groups": _group_items(items, group),
         "total": total,
         "page": page,
@@ -415,7 +428,7 @@ async def library_page(
     q: str = Query(default=""),
     group: str = Query(default="none"),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=24, ge=1, le=100),
+    page_size: int = Query(default=24, ge=1, le=MAX_PAGE_SIZE),
     tracked: str = Query(default=""),
     sort: str = Query(default="added_desc"),
 ) -> HTMLResponse:
@@ -466,6 +479,7 @@ async def library_page(
         formats=format, canons=canon, eras=era, arcs=arc,
         read_statuses=read_status, storages=storage, fandoms=fandom,
         include_tracked=include_tracked, sort=sort,
+        library_total=await _library_total(session, include_tracked),
     )
     return templates.TemplateResponse(request, "library.html", ctx)
 
@@ -488,7 +502,7 @@ async def library_grid(
     q: str = Query(default=""),
     group: str = Query(default="none"),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=24, ge=1, le=100),
+    page_size: int = Query(default=24, ge=1, le=MAX_PAGE_SIZE),
     tracked: str = Query(default=""),
     sort: str = Query(default="added_desc"),
 ) -> HTMLResponse:
@@ -533,11 +547,15 @@ async def library_grid(
         formats=format, canons=canon, eras=era, arcs=arc,
         read_statuses=read_status, storages=storage, fandoms=fandom,
         include_tracked=include_tracked, sort=sort,
+        library_total=await _library_total(session, include_tracked),
         facets={"publishers": [], "series": [], "years": [], "tags": [],
                 "formats": [], "canons": [], "eras": [], "arcs": [],
                 "read_statuses": [], "storages": [], "fandoms": []},
     )
-    return templates.TemplateResponse(request, "partials/_library_grid.html", ctx)
+    return templates.TemplateResponse(
+        request, "partials/_library_grid.html", ctx,
+        headers=page_address("/library", ctx["page_query"], page_size),
+    )
 
 
 # ---------------------------------------------------------------------------

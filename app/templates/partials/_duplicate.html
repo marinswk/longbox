@@ -1,5 +1,5 @@
 <div class="panel rounded-3xl p-6">
-  <h3 class="font-display text-2xl tracking-wide text-crawl-dark">YOU ALREADY OWN THIS</h3>
+  <h3 class="font-display text-2xl text-crawl-dark">You already own this</h3>
   <p class="mt-2 text-sm">
     <span class="font-semibold">{{ comic.title or '(untitled)' }}</span>
     {% if comic.issue_number %} #{{ comic.issue_number }}{% endif %}
@@ -19,7 +19,7 @@
              class="w-40 rounded-lg border-4 border-black px-3 py-2 font-mono focus:outline-none focus:ring-4 focus:ring-crawl-light" />
     </label>
     <button type="submit"
-            class="rounded-lg border-4 border-black bg-crawl px-6 py-2 font-semibold text-black shadow-[4px_4px_0_0_#000] transition hover:-translate-y-0.5">
+            class="rounded-lg border-4 border-black bg-crawl px-6 py-2 font-semibold text-black transition">
       Add another copy
     </button>
   </form>

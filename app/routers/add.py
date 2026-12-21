@@ -737,11 +737,11 @@ async def _enrich_series_from_candidate(
 
 
 @router.get("/add", response_class=HTMLResponse)
-async def add_page(request: Request) -> HTMLResponse:
+async def add_page(request: Request, q: str = "") -> HTMLResponse:
     from app.services.aggregator import text_search_sources
     return templates.TemplateResponse(
         request, "add.html",
-        {"search_sources": text_search_sources()},
+        {"search_sources": text_search_sources(), "q": q.strip()},
     )
 
 

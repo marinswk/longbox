@@ -181,7 +181,7 @@ def test_home_page_includes_install_button_visible_by_default():
     flip it visible)."""
     with _client() as client:
         r = client.get("/")
-        assert "Install Longbox" in r.text
+        assert ">Install app</button>" in r.text
         assert "data-lb-install" in r.text
 
 

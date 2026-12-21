@@ -1,5 +1,9 @@
 from fastapi.testclient import TestClient
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlmodel import SQLModel
+from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.db import get_session
 from app.main import create_app
 from app.version import __version__
 
@@ -18,12 +22,23 @@ def test_health():
 
 
 def test_index_renders_landing_for_empty_library():
-    with _client() as client:
+    """The other tests share one database, so this one brings its own
+    empty session."""
+    async def _empty():
+        engine = create_async_engine("sqlite+aiosqlite://")
+        async with engine.begin() as conn:
+            await conn.run_sync(SQLModel.metadata.create_all)
+        async with AsyncSession(engine) as session:
+            yield session
+        await engine.dispose()
+
+    app = create_app()
+    app.dependency_overrides[get_session] = _empty
+    with TestClient(app) as client:
         r = client.get("/")
         assert r.status_code == 200
-        assert "bg-ink" in r.text
-        assert "text-crawl" in r.text
-        assert "LONGBOX" in r.text
+        assert "Longbox" in r.text
+        assert "Your longbox is empty" in r.text
 
 
 def test_index_loaded_state_shows_counts_and_recent():
@@ -40,7 +55,7 @@ def test_index_loaded_state_shows_counts_and_recent():
         r = client.get("/")
         assert r.status_code == 200
         # Loaded state markers.
-        assert "RECENT ADDITIONS" in r.text
+        assert "Recently added" in r.text
         assert "Home Page Test #1" in r.text
         # The empty-state copy is gone.
-        assert "Time to scan" not in r.text
+        assert "Your longbox is empty" not in r.text

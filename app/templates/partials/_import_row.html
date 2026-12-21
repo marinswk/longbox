@@ -14,15 +14,15 @@
          {% endif %}>
 
   <div class="flex flex-wrap items-baseline gap-2">
-    <p class="font-mono text-[11px] text-gray-500">#{{ row.row_index + 1 }}</p>
+    <p class="font-mono text-xs text-gray-500">#{{ row.row_index + 1 }}</p>
 
     {# Status badge #}
-    <span class="rounded-full border-2 border-black px-2 py-0.5 text-[11px] font-semibold
+    <span class="rounded-full border-2 border-black px-2 py-0.5 text-xs font-semibold
                  {% if status == 'matched' %}bg-crawl{% elif status == 'multi' %}bg-white{% elif status == 'as_is' %}bg-yellow-200{% elif status == 'not_found' %}bg-red-100 text-red-800{% elif status == 'skipped' %}bg-gray-200{% elif status == 'errored' %}bg-red-200 text-red-900{% else %}bg-paper-warm{% endif %}">
-      {% if status == 'pending' %}🔄 searching…
+      {% if status == 'pending' %}searching…
       {% elif status == 'matched' %}✓ matched
       {% elif status == 'multi' %}✓ pre-picked
-      {% elif status == 'as_is' %}✎ as-is
+      {% elif status == 'as_is' %}as-is
       {% elif status == 'not_found' %}× not found
       {% elif status == 'skipped' %}skipped
       {% elif status == 'errored' %}! errored
@@ -38,10 +38,10 @@
   </div>
 
   {% if f.publisher or f.format or f.fandom or f.isbn_13 or f.upc %}
-  <p class="mt-1 text-[11px] text-gray-600">
+  <p class="mt-1 text-xs text-gray-600">
     {% if f.publisher %}{{ f.publisher }}{% endif %}
     {% if f.format %}{% if f.publisher %} · {% endif %}{{ f.format }}{% endif %}
-    {% if f.fandom %} · 🌌 {{ f.fandom | title }}{% endif %}
+    {% if f.fandom %} · {{ f.fandom | title }}{% endif %}
     {% if f.isbn_13 %} · ISBN <span class="font-mono">{{ f.isbn_13 }}</span>{% endif %}
     {% if f.upc %} · UPC <span class="font-mono">{{ f.upc }}</span>{% endif %}
   </p>
@@ -50,8 +50,8 @@
   {# Soft warnings (e.g. partial rate-limit) — shown as a yellow chip when
      the row isn't in the errored state but the search left a note. #}
   {% if row.error and status != 'errored' %}
-  <p class="mt-2 rounded-md border-2 border-black bg-yellow-100 px-2 py-1 text-[11px]">
-    ⚠ {{ row.error }}
+  <p class="mt-2 rounded-md border-2 border-black bg-yellow-100 px-2 py-1 text-xs">
+    {{ row.error }}
   </p>
   {% endif %}
 
@@ -74,7 +74,7 @@
             hx-target="#lb-row-{{ row.id }}" hx-swap="outerHTML"
             data-cand-idx="{{ loop.index0 }}"
             class="lb-cand flex items-start gap-3 rounded-xl border-2 border-black p-2
-                   {% if picked %}bg-crawl/30{% else %}bg-white hover:bg-crawl-light/40{% endif %}">
+                   {% if picked %}bg-crawl/15{% else %}bg-white hover:bg-crawl-light/40{% endif %}">
         <input type="hidden" name="source" value="{{ cand.source }}" />
         <input type="hidden" name="source_id" value="{{ cand.source_id or '' }}" />
         {% if cand.cover_url %}
@@ -86,10 +86,10 @@
         <div class="min-w-0 flex-1 text-xs">
           <p class="truncate font-semibold">{{ cand.title or '(untitled)' }}{% if cand.issue_number %} #{{ cand.issue_number }}{% endif %}</p>
           <p class="truncate text-gray-600">{{ cand.series or '—' }}{% if cand.publisher %} · {{ cand.publisher }}{% endif %}{% if cand.cover_date %} · {{ cand.cover_date[:7] }}{% endif %}</p>
-          <p class="truncate text-[11px] text-gray-500" title="{{ cand.source }}{% if cand.source_id %} · {{ cand.source_id }}{% endif %}">{{ cand.source }}{% if cand.source_id %} · <span class="font-mono">{{ cand.source_id }}</span>{% endif %}</p>
+          <p class="truncate text-xs text-gray-500" title="{{ cand.source }}{% if cand.source_id %} · {{ cand.source_id }}{% endif %}">{{ cand.source }}{% if cand.source_id %} · <span class="font-mono">{{ cand.source_id }}</span>{% endif %}</p>
         </div>
         <button type="submit"
-                class="self-center rounded border-2 border-black bg-white px-3 py-1 text-[11px] font-semibold shadow-[2px_2px_0_0_#000]
+                class="self-center rounded border-2 border-black bg-white px-3 py-1 text-xs font-semibold
                        {% if picked %}bg-crawl{% endif %}">
           {% if picked %}✓ picked{% else %}pick{% endif %}
         </button>
@@ -97,12 +97,12 @@
     {% endfor %}
   </div>
   {% if total > 4 %}
-  <div class="mt-2 flex items-center gap-2 text-[11px]">
+  <div class="mt-2 flex items-center gap-2 text-xs">
     <button type="button" data-pager-prev="lb-pager-{{ row.id }}"
-            class="rounded border-2 border-black bg-white px-2 py-0.5 font-semibold shadow-[2px_2px_0_0_#000] disabled:opacity-50">‹ prev</button>
+            class="rounded border-2 border-black bg-white px-2 py-0.5 font-semibold disabled:opacity-50">‹ prev</button>
     <span data-pager-label="lb-pager-{{ row.id }}" class="font-mono"></span>
     <button type="button" data-pager-next="lb-pager-{{ row.id }}"
-            class="rounded border-2 border-black bg-white px-2 py-0.5 font-semibold shadow-[2px_2px_0_0_#000] disabled:opacity-50">next ›</button>
+            class="rounded border-2 border-black bg-white px-2 py-0.5 font-semibold disabled:opacity-50">next ›</button>
     <span class="ml-auto text-gray-500">{{ total }} candidate{{ '' if total == 1 else 's' }}</span>
   </div>
   {% endif %}
@@ -110,7 +110,7 @@
     <button type="button"
             hx-post="/admin/import/csv/{{ session.token }}/rows/{{ row.id }}/skip"
             hx-target="#lb-row-{{ row.id }}" hx-swap="outerHTML"
-            class="rounded border-2 border-black bg-white px-3 py-1 text-[11px] font-semibold shadow-[2px_2px_0_0_#000]">
+            class="rounded border-2 border-black bg-white px-3 py-1 text-xs font-semibold">
       skip this row
     </button>
   </div>
@@ -126,33 +126,33 @@
     <button type="button"
             hx-post="/admin/import/csv/{{ session.token }}/rows/{{ row.id }}/search"
             hx-target="#lb-row-{{ row.id }}" hx-swap="outerHTML"
-            class="rounded border-2 border-black bg-white px-3 py-1 text-[11px] font-semibold shadow-[2px_2px_0_0_#000]">
-      🔄 retry auto-search
+            class="rounded border-2 border-black bg-white px-3 py-1 text-xs font-semibold">
+      retry auto-search
     </button>
     <button type="button"
             hx-post="/admin/import/csv/{{ session.token }}/rows/{{ row.id }}/as-is"
             hx-target="#lb-row-{{ row.id }}" hx-swap="outerHTML"
-            class="rounded border-2 border-black bg-yellow-200 px-3 py-1 text-[11px] font-semibold shadow-[2px_2px_0_0_#000]">
-      ✎ import as-is
+            class="rounded border-2 border-black bg-yellow-200 px-3 py-1 text-xs font-semibold">
+      import as-is
     </button>
     <button type="button"
             hx-post="/admin/import/csv/{{ session.token }}/rows/{{ row.id }}/skip"
             hx-target="#lb-row-{{ row.id }}" hx-swap="outerHTML"
-            class="rounded border-2 border-black bg-white px-3 py-1 text-[11px] font-semibold shadow-[2px_2px_0_0_#000]">
+            class="rounded border-2 border-black bg-white px-3 py-1 text-xs font-semibold">
       skip
     </button>
   </div>
 
   {# ─────  As-is: confirmed, show undo  ───── #}
   {% elif status == 'as_is' %}
-  <p class="mt-2 text-[11px] text-gray-700">
+  <p class="mt-2 text-xs text-gray-700">
     Will be saved with whatever fields were in your CSV. No upstream
     creators / arcs / characters / cover.
   </p>
   <button type="button"
           hx-post="/admin/import/csv/{{ session.token }}/rows/{{ row.id }}/search"
           hx-target="#lb-row-{{ row.id }}" hx-swap="outerHTML"
-          class="mt-2 rounded border-2 border-black bg-white px-3 py-1 text-[11px] font-semibold shadow-[2px_2px_0_0_#000]">
+          class="mt-2 rounded border-2 border-black bg-white px-3 py-1 text-xs font-semibold">
     undo · search again
   </button>
 
@@ -161,20 +161,20 @@
   <button type="button"
           hx-post="/admin/import/csv/{{ session.token }}/rows/{{ row.id }}/search"
           hx-target="#lb-row-{{ row.id }}" hx-swap="outerHTML"
-          class="mt-2 rounded border-2 border-black bg-white px-3 py-1 text-[11px] font-semibold shadow-[2px_2px_0_0_#000]">
+          class="mt-2 rounded border-2 border-black bg-white px-3 py-1 text-xs font-semibold">
     undo · search again
   </button>
 
   {# ─────  Errored: error msg + retry  ───── #}
   {% elif status == 'errored' %}
-  <p class="mt-2 break-words text-[11px] text-red-900">
+  <p class="mt-2 break-words text-xs text-red-900">
     <strong>Error:</strong> {{ row.error or 'unknown' }}
   </p>
   <button type="button"
           hx-post="/admin/import/csv/{{ session.token }}/rows/{{ row.id }}/search"
           hx-target="#lb-row-{{ row.id }}" hx-swap="outerHTML"
-          class="mt-2 rounded border-2 border-black bg-white px-3 py-1 text-[11px] font-semibold shadow-[2px_2px_0_0_#000]">
-    🔄 retry
+          class="mt-2 rounded border-2 border-black bg-white px-3 py-1 text-xs font-semibold">
+    retry
   </button>
   {% endif %}
 </article>
@@ -186,7 +186,7 @@
    block per row would create N duplicates of the same id. #}
 {% if oob_progress %}
 <div id="lb-import-progress-inner" hx-swap-oob="true"
-     class="pointer-events-auto w-full max-w-4xl rounded-2xl border-4 border-black bg-paper p-4 shadow-[6px_6px_0_0_#000]">
+     class="pointer-events-auto w-full max-w-4xl rounded-2xl border-4 border-black bg-paper p-4">
   {% include "partials/_import_progress.html" %}
 </div>
 {% endif %}

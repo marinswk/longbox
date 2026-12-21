@@ -88,7 +88,7 @@ def test_admin_status_masks_secret_and_never_renders_raw():
         asyncio.run(app_settings.hydrate_credentials())
         page = client.get("/admin").text
         # The Sources section renders, masked.
-        assert "SOURCES" in page
+        assert "Sources" in page
         assert "••••9999" in page
         # The raw secret must never appear in the HTML.
         assert "supersecret9999" not in page

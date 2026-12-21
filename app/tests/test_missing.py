@@ -132,8 +132,8 @@ def test_missing_pages_render_with_seeded_index():
     with _client() as client:
         _seed_index()
         for path, marker in [
-            ("/missing/issues", "MISSING ISSUES"),
-            ("/missing/tpbs", "MISSING TRADE PAPERBACKS"),
+            ("/missing/issues", "Missing issues"),
+            ("/missing/tpbs", "Missing trade paperbacks"),
         ]:
             r = client.get(path)
             assert r.status_code == 200

@@ -175,7 +175,7 @@ def test_series_refresh_dispatches_to_comicvine():
         assert "#2" in page
         # The owned single issue (#1) should be matched via the trailing-digit
         # fallback since CV labels are "#N — Name".
-        assert "Owned <span class=\"text-crawl-dark\">1</span> / 2" in page
+        assert "You own 1 of 2" in page
 
 
 def test_series_refresh_rejects_unknown_source():

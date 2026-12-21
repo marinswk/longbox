@@ -275,7 +275,7 @@ def test_duplicates_page_renders_issue_level_index():
         r = client.get("/duplicates")
         assert r.status_code == 200
         body = r.text
-        assert "DUPLICATES" in body
+        assert "Duplicates" in body
         assert "Foo 1" in body
         assert "Foo 1 single" in body
         assert "Foo TPB" in body
@@ -290,7 +290,7 @@ def test_duplicates_empty_state_when_no_dupes():
         assert r.status_code == 200
         # Either we have legacy state from earlier tests in this DB,
         # or we show NO DUPLICATES. The header text is constant.
-        assert "DUPLICATES" in r.text
+        assert "Duplicates" in r.text
 
 
 def test_duplicates_filter_singles_and_collection():

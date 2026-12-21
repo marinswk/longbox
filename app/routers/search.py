@@ -1,7 +1,7 @@
 """Global search.
 
 GET /search?q=<query>  →  HTML results page (full-page view).
-GET /search/suggest?q=<query>  →  small HTMX dropdown for the header bar.
+GET /search/suggest?q=<query>  →  results inside the instant-search dialog.
 
 The query is matched against:
 
@@ -32,6 +32,7 @@ from app.models import (
     Comic,
     ComicArc,
     ComicCreator,
+    ComicSeries,
     ComicTag,
     Copy,
     Creator,
@@ -47,7 +48,7 @@ router = APIRouter(tags=["search"])
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 MAX_RESULTS = 100
-SUGGEST_LIMIT = 8
+SUGGEST_LIMIT = 6
 
 
 def _comic_query(q: str):
@@ -100,6 +101,30 @@ async def _matching_comics(session: AsyncSession, q: str, limit: int):
         {"comic": comic, "series": ser, "publisher": pub}
         for (comic, ser, pub) in rows
     ]
+
+
+async def _count_matches(session: AsyncSession, q: str) -> int:
+    stmt = (
+        select(func.count(Comic.id))
+        .select_from(Comic)
+        .join(Series, Series.id == Comic.series_id, isouter=True)
+        .where(_comic_query(q))
+    )
+    return (await session.exec(stmt)).one()
+
+
+async def _matching_series(session: AsyncSession, q: str, limit: int = 4):
+    """Series whose name matches, the ones with the most comics first."""
+    count = func.count(func.distinct(ComicSeries.comic_id))
+    stmt = (
+        select(Series, count)
+        .join(ComicSeries, ComicSeries.series_id == Series.id, isouter=True)
+        .where(Series.name.ilike(f"%{q}%"))
+        .group_by(Series.id)
+        .order_by(count.desc(), Series.name)
+        .limit(limit)
+    )
+    return [(series, n) for series, n in (await session.exec(stmt)).all()]
 
 
 async def _matching_creators(session: AsyncSession, q: str):
@@ -192,14 +217,17 @@ async def search_suggest(
     session: SessionDep,
     q: str = Query(default=""),
 ) -> HTMLResponse:
-    """Inline dropdown for the header search bar — top N comics only,
-    no entity-group sections, no copy counts."""
+    """What the search dialog shows while typing: a few comics, series and
+    creators, then actions. With nothing typed, only the actions."""
     q = (q or "").strip()
-    if not q or len(q) < 2:
-        return HTMLResponse("")
-
-    items = await _matching_comics(session, q, SUGGEST_LIMIT)
+    found = {"items": [], "total": 0, "series": [], "creators": []}
+    if len(q) >= 2:
+        found = {
+            "items": await _matching_comics(session, q, SUGGEST_LIMIT),
+            "total": await _count_matches(session, q),
+            "series": await _matching_series(session, q),
+            "creators": (await _matching_creators(session, q))[:3],
+        }
     return templates.TemplateResponse(
-        request, "partials/_search_suggest.html",
-        {"q": q, "items": items},
+        request, "partials/_search_suggest.html", {"q": q, **found},
     )

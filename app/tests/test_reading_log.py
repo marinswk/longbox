@@ -43,7 +43,7 @@ def test_reading_log_empty_state_renders():
     with _client() as client:
         r = client.get("/reading-log")
         assert r.status_code == 200
-        assert "READING LOG" in r.text
+        assert "Reading log" in r.text
 
 
 def test_reading_log_groups_reads_by_month_newest_first():

@@ -61,19 +61,19 @@ mobile-only behaviors:
 
 | Surface | Mobile behavior |
 |---|---|
-| Top nav | Collapses to a single ☰ button. Tap → right-slide drawer with all links + a search input. |
-| `/library` + `/series` filters | The sidebar becomes a **🎛 Filters** FAB at the bottom-right. Tap → bottom-sheet drawer slides up from the bottom. Closes on backdrop tap or filter change. |
-| Comic detail | Cover shrinks to 128px wide and sits next to the title. Secondary actions (Replace cover / Refresh / Delete) hide behind a "Cover & source" disclosure. |
+| Menu | A bar at the bottom: Home, Library, Add, Series, More. "More" holds the other pages. |
+| `/library` + `/series` filters | **Filters** opens a sheet from the bottom. It stays open while you tick; "Show N" or a tap outside closes it. |
+| Comic detail | Cover on top, details below. Refresh, replace cover, pick a different match and delete sit under **More**. |
 | Copies table | Renders as stacked cards (one card per copy with labels). Powered by the global `lb-stack-mobile` CSS pattern. |
 | Sticky bars | All fixed-bottom bars (bulk-edit, import-resolve footer) carry `pb-safe` so they don't sit on top of the iPhone home indicator. |
 | Form inputs | Min 16px font-size on `<sm` so iOS Safari doesn't focus-zoom. |
-| Headings | Display-font `text-3xl` / `text-5xl` / `text-7xl` scale down on `<sm` so they don't wrap awkwardly. |
+| Headings | Page titles scale down so they don't wrap awkwardly. |
 | Tap targets | All `<button>`, `<select>`, `input[type=submit]`, etc. are min 44px tall on mobile. Anchors used as buttons (e.g. admin sub-nav) explicitly bumped via `min-h-11`. |
 | Flash banners | Have an × dismiss button. |
 
 ## Barcode scanner
 
-`/add` → **📷 Scan**.
+`/add` → **Scan**.
 
 The scanner opens as a fullscreen overlay covering the entire viewport.
 Inside:

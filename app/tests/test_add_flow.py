@@ -23,7 +23,7 @@ def test_get_add_page_renders():
     with _client() as client:
         r = client.get("/add")
         assert r.status_code == 200
-        assert "ADD A COMIC" in r.text
+        assert "Add a comic" in r.text
         assert "/add/lookup" in r.text
         # Webcam scanner is wired in.
         assert "html5-qrcode" in r.text
@@ -52,7 +52,7 @@ def test_lookup_partial_renders_picker():
     with _client() as client:
         r = client.post("/add/lookup", data={"identifier": isbn})
         assert r.status_code == 200
-        assert "PICK ONE" in r.text
+        assert "Pick one" in r.text
         assert "Saga" in r.text
         assert "/add/confirm" in r.text
 
@@ -69,7 +69,7 @@ def test_confirm_partial_renders_editable_fields():
             },
         )
         assert r.status_code == 200
-        assert "CONFIRM" in r.text
+        assert "Confirm" in r.text
         assert "Saga #1" in r.text
         assert "/add/save" in r.text
         # Visible (not hidden) inputs for the user-editable fields.
@@ -140,7 +140,7 @@ def test_save_creates_comic_and_copy(tmp_path, monkeypatch):
             },
         )
         assert r.status_code == 200
-        assert "POW!" in r.text and "ADDED TO COLLECTION" in r.text
+        assert "Added to collection" in r.text
         assert "Saga #1" in r.text
 
         comics = client.get("/api/comics").json()
@@ -246,7 +246,7 @@ def test_confirm_flags_duplicate_after_save():
             data={"title": "Y the Last Man Vol 1", "isbn_13": isbn},
         )
         assert r.status_code == 200
-        assert "YOU ALREADY OWN THIS" in r.text
+        assert "You already own this" in r.text
         assert ">1</strong>" in r.text and " copy" in r.text
 
 

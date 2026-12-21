@@ -46,7 +46,7 @@ scanner auto-submits on success. (Requires HTTPS or `localhost` — see
 ## 4. Browse what you've got
 
 Top nav → **Library**. The default grid shows everything you own. The
-filter sidebar (or bottom-sheet on mobile) lets you narrow by publisher,
+**Filters** panel lets you narrow by publisher,
 series, year, fandom, format, continuity, era, tag, story arc, read
 status, or storage.
 
