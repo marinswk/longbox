@@ -1019,3 +1019,42 @@ def test_comic_series_search_excludes_already_linked_series():
         # No `series_id` hidden value pointing at the primary series.
         comic = _comic(cid)
         assert f'value="{comic.series_id}"' not in r.text
+
+
+def test_inference_does_not_create_an_empty_umbrella_series(monkeypatch):
+    """A trade isn't linked to a one-shots umbrella, so inferring one that
+    doesn't exist yet must not leave an empty series behind."""
+    from app.routers.add import _attach_inferred_series
+    from app.services import wookieepedia
+    from app.services.schemas import LookupCandidate
+
+    umbrella = "UMB Test — One-shots"
+
+    async def article(title):
+        return LookupCandidate(
+            source="wookieepedia", source_id=title, title=title, series=umbrella,
+            series_article_id="Category:UMB Test one-shot comics",
+        )
+
+    async def issues(_article):
+        return ["UMB Oneshot"]
+
+    async def canceled(_article):
+        return []
+
+    with _client():
+        # Only now: the start-up backfill must not see these answers.
+        monkeypatch.setattr(wookieepedia, "get_article", article)
+        monkeypatch.setattr(wookieepedia, "get_series_issues", issues)
+        monkeypatch.setattr(wookieepedia, "get_series_canceled_issues", canceled)
+
+        async def run():
+            async with SessionLocal() as s:
+                trade = Comic(title="UMB Trade", collected_issues="UMB Oneshot")
+                s.add(trade)
+                await s.commit()
+                cid = trade.id
+            await _attach_inferred_series(cid)
+            async with SessionLocal() as s:
+                return (await s.exec(select(Series).where(Series.name == umbrella))).first()
+        assert asyncio.run(run()) is None

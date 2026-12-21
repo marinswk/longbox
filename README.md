@@ -8,7 +8,7 @@ comic-book-themed UI. Runs as a single Docker container.
 **Stack:** FastAPI · SQLModel + SQLite (aiosqlite) · Alembic · HTMX + Tailwind
 (CDN). No Node / JS build step; one Python process.
 
-**Currently:** 661 passing tests, 13 migrations, single-user / LAN-only by
+**Currently:** 668 passing tests, 13 migrations, single-user / LAN-only by
 design.
 
 ![Home](docs/screenshots/home-desktop.png)
