@@ -25,16 +25,25 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+# Start-up deletes rows only when they are this old, long after they stopped
+# counting as fresh (`metadata_cache_ttl_days`). Deleting them on expiry would
+# make the start-up backfill, which runs right after and accepts expired rows
+# (`stale_ok`), download them all again.
+KEEP_EXPIRED_DAYS = 180
+
+
 async def prune_expired(*, max_age_days: int | None = None) -> int:
     """Delete MetadataCache rows older than `max_age_days` (defaults to
-    `settings.metadata_cache_ttl_days`). Returns the number of rows deleted.
+    KEEP_EXPIRED_DAYS, or the TTL when that is longer). Returns the number
+    of rows deleted.
 
     Cheap to call — single DELETE on an indexed timestamp column. Wired
-    into the FastAPI lifespan so every cold start sweeps stale rows; the
+    into the FastAPI lifespan so every cold start sweeps old rows; the
     next process restart re-runs the sweep.
     """
-    ttl = timedelta(days=max_age_days if max_age_days is not None else settings.metadata_cache_ttl_days)
-    cutoff = _now() - ttl
+    if max_age_days is None:
+        max_age_days = max(KEEP_EXPIRED_DAYS, settings.metadata_cache_ttl_days)
+    cutoff = _now() - timedelta(days=max_age_days)
     async with SessionLocal() as session:
         result = await session.exec(
             sa_delete(MetadataCache).where(MetadataCache.fetched_at < cutoff)

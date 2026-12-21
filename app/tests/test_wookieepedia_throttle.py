@@ -10,17 +10,19 @@ the backfill chain finished.
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 
 import httpx
 import pytest
 import respx
 from fastapi.testclient import TestClient
+from sqlmodel import select
 
 from app.config import settings
 from app.db import SessionLocal
 from app.main import create_app
-from app.models import Comic
+from app.models import Comic, Series
 from app.services import fandoms, wookieepedia
 from app.services.errors import UpstreamRateLimit
 
@@ -164,27 +166,34 @@ def test_one_client_is_reused_across_requests(monkeypatch):
 @respx.mock
 def test_paced_requests_keep_their_distance(monkeypatch):
     monkeypatch.setattr(wookieepedia, "PACED_INTERVAL", 0.05)
-    respx.get(wookieepedia.API_URL).mock(
-        return_value=httpx.Response(200, json={"query": {"search": []}})
-    )
+    sent: list[float] = []
 
-    async def run(paced: bool) -> float:
+    def answer(_request):
+        sent.append(time.monotonic())
+        return httpx.Response(200, json={"query": {"search": []}})
+
+    respx.get(wookieepedia.API_URL).mock(side_effect=answer)
+
+    async def five():
         client = wookieepedia._get_client()
-        start = time.monotonic()
+        await asyncio.gather(*(
+            wookieepedia._api(client, {"action": "query"}) for _ in range(5)
+        ))
 
-        async def one():
-            await wookieepedia._api(client, {"action": "query", "list": "search", "srsearch": "x"})
+    async def background():
+        async with wookieepedia.paced():
+            await five()
 
-        if paced:
-            async with wookieepedia.paced():
-                await asyncio.gather(*(one() for _ in range(5)))
-        else:
-            await asyncio.gather(*(one() for _ in range(5)))
-        await wookieepedia.aclose_client()
-        return time.monotonic() - start
+    asyncio.run(background())
+    assert len(sent) == 5 and sent[-1] - sent[0] >= 4 * 0.05 * 0.9
 
-    assert asyncio.run(run(True)) >= 4 * 0.05 * 0.9  # 5 requests, 4 gaps
-    assert asyncio.run(run(False)) < 0.1  # a person's lookup isn't held back
+    # A lookup a person waits for never enters the queue.
+    async def never():
+        raise AssertionError("paced")
+
+    monkeypatch.setattr(wookieepedia, "_wait_for_pace", never)
+    asyncio.run(five())
+    assert len(sent) == 10
 
 
 def test_stale_ok_uses_an_expired_cache_row():
@@ -234,3 +243,47 @@ def test_inference_backfill_runs_paced_and_with_stale_rows(monkeypatch):
     asyncio.run(fandoms.backfill_inferred_series_from_collected_issues())
     assert seen == [(True, True)]
     assert not wookieepedia._paced.get() and not cache._stale_ok.get()
+
+
+@respx.mock
+def test_a_start_does_not_refetch_expired_pages():
+    """The whole start-up, not only the backfill: the cache sweep at its
+    beginning must leave the expired rows the backfill is going to use."""
+    from datetime import timedelta
+
+    from app.models import MetadataCache
+    from app.services import cache
+
+    with _client():
+        pass  # migrations
+    tag = f"Expired{time.time_ns()}"
+    issue, series = f"{tag} 1", f"Star Wars: {tag}"
+    pages = {
+        issue: "{{ComicBook\n|title=''%s''\n|series=''[[%s]]''\n}}" % (issue, series),
+        series: "==Issues==\n*''[[%s]]''\n" % issue,
+    }
+    route = respx.get(wookieepedia.API_URL).mock(return_value=httpx.Response(500))
+
+    async def seed():
+        async with SessionLocal() as s:
+            s.add(Comic(title=f"{tag} omnibus", collected_issues=issue))
+            for title, text in pages.items():
+                s.add(MetadataCache(
+                    source="wookieepedia", key=f"page:{title}",
+                    payload=json.dumps({"parse": {"title": title, "wikitext": {"*": text}}}),
+                    fetched_at=cache._now() - timedelta(days=40),
+                ))
+            await s.commit()
+
+    asyncio.run(seed())
+    with _client():
+        pass  # a start, with the backfills inline
+
+    asked = [str(c.request.url) for c in route.calls if tag in str(c.request.url)]
+    assert asked == []
+
+    async def linked() -> list[str]:
+        async with SessionLocal() as s:
+            return list((await s.exec(select(Series.name).where(Series.name == series))).all())
+
+    assert asyncio.run(linked()) == [series]  # the backfill did use them

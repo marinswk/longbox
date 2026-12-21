@@ -1,7 +1,7 @@
 """MetadataCache eviction.
 
-`prune_expired()` deletes rows older than `metadata_cache_ttl_days` (30 by
-default). It runs in the FastAPI lifespan so every cold start sweeps the
+`prune_expired()` deletes rows older than KEEP_EXPIRED_DAYS (180). Rows past
+the TTL (30 days) but younger stay, for the start-up backfill. It runs in the FastAPI lifespan so every cold start sweeps the
 table.
 """
 
@@ -44,19 +44,20 @@ def _count(source: str) -> int:
     return asyncio.run(_go())
 
 
-def test_prune_drops_rows_older_than_ttl_keeps_fresh():
+def test_prune_drops_very_old_rows_keeps_expired_and_fresh():
     with _client():  # ensures the lifespan ran tables migrations
         pass
     now = datetime.now(UTC)
     _seed(
-        ("prune-test", "old-1", now - timedelta(days=60)),
-        ("prune-test", "old-2", now - timedelta(days=31)),
+        ("prune-test", "old-1", now - timedelta(days=400)),
+        ("prune-test", "old-2", now - timedelta(days=181)),
+        ("prune-test", "expired", now - timedelta(days=31)),
         ("prune-test", "fresh", now - timedelta(days=1)),
     )
     deleted = asyncio.run(prune_expired())
     # At least the two seeded olds; could be more if other tests left rows.
     assert deleted >= 2
-    assert _count("prune-test") == 1
+    assert _count("prune-test") == 2
 
 
 def test_prune_respects_max_age_override():
