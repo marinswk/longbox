@@ -96,7 +96,7 @@ app/
 │   └── *.html          one file per top-level page
 │
 ├── static/             tiny static assets (SVG icons only)
-└── tests/              pytest suite (484 tests across 59 files)
+└── tests/              pytest suite (628 tests across 71 files)
 
 alembic/versions/       0001 → 0013 sequential migrations
 .githooks/pre-commit    prompt-injection marker scan (opt-in via core.hooksPath)

@@ -69,6 +69,13 @@ def _issue_order() -> list:
     ]
 
 
+def _back_to_library(return_to: str) -> str:
+    """The library view a bulk action came from. The value arrives in the
+    form, so anything but a library URL is ignored: it could send the
+    browser to another site."""
+    return return_to if re.match(r"/library(\?|$)", return_to or "") else "/library"
+
+
 def _drop_empty(values: list[str]) -> list[str]:
     """Filter out empty-string entries — they come from "All …" dropdown
     options and should be treated as 'no filter on this field'."""
@@ -568,7 +575,7 @@ async def library_bulk_edit(
     filters are preserved.
     """
     if not comic_id:
-        return RedirectResponse(url=return_to, status_code=303)
+        return RedirectResponse(url=_back_to_library(return_to), status_code=303)
 
     comics = (
         await session.exec(select(Comic).where(Comic.id.in_(comic_id)))
@@ -671,7 +678,7 @@ async def library_bulk_edit(
             )
 
     await session.commit()
-    return RedirectResponse(url=return_to or "/library", status_code=303)
+    return RedirectResponse(url=_back_to_library(return_to), status_code=303)
 
 
 # ---------------------------------------------------------------------------
@@ -696,9 +703,9 @@ async def library_bulk_delete(
     the same shape.
     """
     if not comic_id or confirm != "yes":
-        return RedirectResponse(url=return_to or "/library", status_code=303)
+        return RedirectResponse(url=_back_to_library(return_to), status_code=303)
 
     from app.services.comic_delete import delete_comics
     await delete_comics(session, comic_id)
 
-    return RedirectResponse(url=return_to or "/library", status_code=303)
+    return RedirectResponse(url=_back_to_library(return_to), status_code=303)

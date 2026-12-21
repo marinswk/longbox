@@ -14,8 +14,7 @@ Sections (top to bottom):
 
 from __future__ import annotations
 
-from collections import OrderedDict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -69,6 +68,13 @@ async def _column_distribution(
     return out, populated
 
 
+def _last_months(today: date, count: int) -> list[date]:
+    """The first day of the last `count` calendar months, oldest first,
+    the current month included."""
+    current = today.year * 12 + today.month - 1
+    return [date(m // 12, m % 12 + 1, 1) for m in range(current - count + 1, current + 1)]
+
+
 async def _gather(session: AsyncSession) -> dict:
     now = datetime.now(UTC)
 
@@ -111,16 +117,10 @@ async def _gather(session: AsyncSession) -> dict:
     )
 
     # --- Section 4: Activity over the last 12 months -----------------
-    def _empty_month_buckets() -> "OrderedDict[str, int]":
-        buckets: OrderedDict[str, int] = OrderedDict()
-        for offset in range(11, -1, -1):
-            anchor = now.replace(day=1) - timedelta(days=offset * 31)
-            buckets[anchor.strftime("%Y-%m")] = 0
-        return buckets
+    months = _last_months(now.date(), 12)
+    cutoff = datetime(months[0].year, months[0].month, 1, tzinfo=UTC)
 
-    cutoff = (now.replace(day=1) - timedelta(days=11 * 31)).replace(hour=0, minute=0, second=0)
-
-    monthly_added = _empty_month_buckets()
+    monthly_added = {m.strftime("%Y-%m"): 0 for m in months}
     add_rows = (
         await session.exec(
             select(
@@ -137,7 +137,7 @@ async def _gather(session: AsyncSession) -> dict:
             monthly_added[ym] = int(n or 0)
     added_per_month = [{"month": k, "count": v} for k, v in monthly_added.items()]
 
-    monthly_read = _empty_month_buckets()
+    monthly_read = {m.strftime("%Y-%m"): 0 for m in months}
     read_pace_rows = (
         await session.exec(
             select(
