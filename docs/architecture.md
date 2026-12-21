@@ -69,6 +69,8 @@ app/
 │   ├── candidate_merge.py       merge OL + Google Books records per ISBN
 │   ├── series_naming.py         shared volume-marker / series-name derivation
 │   ├── covers.py                cover image download + on-disk storage
+│   ├── dates.py                 parse_date ("2015", "July 2015", "2015-07-04", …)
+│   ├── isbn.py                  ISBN-10 / 13 checks + conversion for duplicate matching
 │   ├── csv_import.py            CSV parser + autosuggest matcher + translate_format
 │   ├── import_commit.py         CSV commit pipeline
 │   ├── import_sources.py        source-tile metadata for wizard step 3
@@ -76,6 +78,8 @@ app/
 │   ├── repick.py                apply_repick  (used by /repick AND /refresh)
 │   ├── fandoms.py               Comic.fandom helpers + EVERY lifespan backfill
 │   ├── series_progress.py       compute_progress + match_owned
+│   ├── series_links.py          set_primary_series (Comic.series_id + ComicSeries in step)
+│   ├── comic_delete.py          delete_comics + orphan-series / leftover-link pruning
 │   ├── series_merge.py          merge_series (collapse two series rows into one)
 │   ├── library_cleanup.py       heavy-pass library cleanup
 │   ├── duplicates.py            redundant-ownership report builder
@@ -92,9 +96,9 @@ app/
 │   └── *.html          one file per top-level page
 │
 ├── static/             tiny static assets (SVG icons only)
-└── tests/              pytest suite (484 tests across 59 files)
+└── tests/              pytest suite (628 tests across 71 files)
 
-alembic/versions/       0001 → 0012 sequential migrations
+alembic/versions/       0001 → 0013 sequential migrations
 .githooks/pre-commit    prompt-injection marker scan (opt-in via core.hooksPath)
 Dockerfile              multi-stage: builder → test → runtime
 docker-compose.yml      single-container production deploy

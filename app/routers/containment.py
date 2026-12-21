@@ -36,8 +36,9 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.db import get_session
-from app.models import Comic, ComicContainment, Copy, Publisher, Series
+from app.models import Comic, ComicContainment, Copy
 from app.services import wookieepedia
+from app.services.dates import parse_date
 
 router = APIRouter(tags=["containment"])
 
@@ -100,38 +101,18 @@ async def _create_stub_from_wookieepedia(
     if cand is None:
         return None
 
-    publisher_row = None
-    if cand.publisher:
-        result = await session.exec(
-            select(Publisher).where(Publisher.name == cand.publisher)
-        )
-        publisher_row = result.first()
-        if publisher_row is None:
-            slug = (cand.publisher or "").lower().replace(" ", "-") or "unknown"
-            publisher_row = Publisher(name=cand.publisher, slug=slug)
-            session.add(publisher_row)
-            await session.flush()
+    # Late import to avoid a cycle.
+    from app.routers.add import _get_or_create_publisher, _get_or_create_series
+    publisher_row = await _get_or_create_publisher(session, cand.publisher)
+    series_row = await _get_or_create_series(
+        session, cand.series, publisher_row.id if publisher_row else None,
+    )
 
-    series_row = None
-    if cand.series:
-        result = await session.exec(
-            select(Series).where(Series.name == cand.series)
-        )
-        series_row = result.first()
-        if series_row is None:
-            series_row = Series(
-                name=cand.series,
-                publisher_id=publisher_row.id if publisher_row else None,
-            )
-            session.add(series_row)
-            await session.flush()
-
-    from app.routers.add import _parse_date  # late import to avoid cycle
     stub = Comic(
         series_id=series_row.id if series_row else None,
         title=cand.title,
         issue_number=cand.issue_number,
-        cover_date=_parse_date(cand.cover_date),
+        cover_date=parse_date(cand.cover_date),
         page_count=cand.page_count,
         isbn_10=cand.isbn_10,
         isbn_13=cand.isbn_13,
@@ -149,6 +130,9 @@ async def _create_stub_from_wookieepedia(
         fandom="star wars",
     )
     session.add(stub)
+    await session.flush()
+    from app.services.series_links import set_primary_series
+    await set_primary_series(session, stub, stub.series_id)
     await session.commit()
     await session.refresh(stub)
     return stub

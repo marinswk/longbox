@@ -33,6 +33,7 @@ from enum import StrEnum
 from app.services import comicvine, googlebooks, metron, openlibrary, wookieepedia
 from app.services.candidate_merge import merge_book_candidates
 from app.services.errors import UpstreamRateLimit
+from app.services.isbn import is_isbn_10, is_isbn_13
 from app.services.schemas import LookupCandidate
 
 log = logging.getLogger(__name__)
@@ -62,18 +63,20 @@ class LookupResult:
 
 
 def _normalize(identifier: str) -> str:
-    return identifier.replace("-", "").replace(" ", "").strip()
+    cleaned = identifier.replace("-", "").replace(" ", "").strip()
+    # "080442957x" → "080442957X", the form the sources index.
+    return cleaned.upper() if is_isbn_10(cleaned.upper()) else cleaned
 
 
 def detect(identifier: str) -> IdentifierKind:
     cleaned = _normalize(identifier)
+    if is_isbn_10(cleaned):  # the check digit can be an X
+        return IdentifierKind.ISBN_10
     if not cleaned.isdigit():
         return IdentifierKind.ISSUE_ID
     n = len(cleaned)
-    if n == 13 and cleaned.startswith(("978", "979")):
+    if is_isbn_13(cleaned):
         return IdentifierKind.ISBN_13
-    if n == 10:
-        return IdentifierKind.ISBN_10
     if n == 12 or 13 <= n <= 18:
         return IdentifierKind.UPC
     return IdentifierKind.ISSUE_ID

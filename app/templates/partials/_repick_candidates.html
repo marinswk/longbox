@@ -19,7 +19,8 @@
     {% set picked = (cand.source == comic.source and cand.source_id == comic.source_id) %}
     <li>
       <form method="post" action="/comic/{{ comic.id }}/repick/apply"
-            onsubmit="return confirm('Re-pick to {{ cand.title or cand.source_id }}? This will overwrite source-owned fields.')"
+            data-pick="{{ cand.title or cand.source_id }}"
+            onsubmit="return confirm('Re-pick to ' + this.dataset.pick + '? This will overwrite source-owned fields.')"
             class="flex items-start gap-3 rounded-xl border-2 border-black p-2
                    {% if picked %}bg-crawl/30{% else %}bg-white hover:bg-crawl-light/40{% endif %}">
         <input type="hidden" name="source" value="{{ cand.source }}" />

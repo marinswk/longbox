@@ -66,7 +66,7 @@
               {% endif %}
             </div>
             <p class="mt-2 truncate text-sm font-semibold" title="{{ comic.title or (it.series.name if it.series else '(untitled)') }}">
-              {{ comic.title or it.series.name if it.series else '(untitled)' }}
+              {{ comic.title or (it.series.name if it.series else '(untitled)') }}
             </p>
             <p class="truncate text-xs text-gray-600">
               {% if it.series %}{{ it.series.name }}{% endif %}

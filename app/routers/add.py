@@ -8,20 +8,20 @@ Four HTMX routes drive the funnel:
   POST /add/save       — creates a Comic (or finds the existing one) and a Copy,
                           schedules the cover download, returns the success partial.
 
-Duplicate detection (Phase 5 scope): match by ISBN-13, ISBN-10,
-ComicVine ID, or Metron ID. Series-based matching arrives once the
-relational tree (Publisher/Series rows) is populated by lookups.
+Duplicate detection: match by ISBN (10 and 13 digits count as the same
+book), UPC, ComicVine ID, Metron ID, or the source's own record ID.
 """
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from sqlalchemy import and_, or_
 from sqlmodel import func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -43,6 +43,8 @@ from app.models import (
 from app.services import comicvine, covers, metron, wookieepedia
 from app.services.aggregator import lookup_full as aggregator_lookup_full
 from app.services.aggregator import search_text as aggregator_search_text
+from app.services.dates import parse_date
+from app.services.isbn import isbn_forms
 from app.services.schemas import LookupCandidate
 
 
@@ -51,14 +53,32 @@ def _slugify(name: str) -> str:
     return s or "unknown"
 
 
+def _publisher_key(name: str) -> str:
+    """Letters and digits only, in any script: "Dark-Horse" and
+    "Dark Horse" are one publisher, two Japanese names are not."""
+    return re.sub(r"[\W_]+", "", name.casefold())
+
+
 async def _get_or_create_publisher(session: AsyncSession, name: Optional[str]) -> Optional[Publisher]:
+    name = (name or "").strip()
     if not name:
         return None
-    result = await session.exec(select(Publisher).where(Publisher.name == name))
-    existing = result.first()
+    rows = (await session.exec(select(Publisher).order_by(Publisher.id))).all()
+    key = _publisher_key(name)
+    existing = next((p for p in rows if p.name == name), None) or next(
+        (p for p in rows if key and _publisher_key(p.name) == key), None
+    )
     if existing is not None:
         return existing
-    pub = Publisher(name=name, slug=_slugify(name))
+    # Different names can share a slug (every non-Latin one slugifies to
+    # "unknown"), and the column is unique.
+    taken = {p.slug for p in rows}
+    base = slug = _slugify(name)
+    n = 2
+    while slug in taken:
+        slug = f"{base}-{n}"
+        n += 1
+    pub = Publisher(name=name, slug=slug)
     session.add(pub)
     await session.flush()
     return pub
@@ -159,23 +179,17 @@ templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 
-def _parse_date(value: Optional[str]) -> Optional[date]:
-    if not value:
-        return None
-    for fmt in ("%Y-%m-%d", "%Y"):
-        try:
-            return datetime.strptime(value, fmt).date()
-        except ValueError:
-            continue
-    return None
-
-
-async def _find_duplicate(session: AsyncSession, *, isbn_13, isbn_10, upc, comicvine_id, metron_id) -> Optional[Comic]:
+async def _find_duplicate(
+    session: AsyncSession, *, isbn_13, isbn_10, upc, comicvine_id, metron_id,
+    source=None, source_id=None,
+) -> Optional[Comic]:
     clauses = []
-    if isbn_13:
-        clauses.append(Comic.isbn_13 == isbn_13)
-    if isbn_10:
-        clauses.append(Comic.isbn_10 == isbn_10)
+    isbns = isbn_forms(isbn_13) | isbn_forms(isbn_10)
+    if isbns:
+        clauses.append(Comic.isbn_13.in_(isbns))
+        clauses.append(Comic.isbn_10.in_(isbns))
+    if source and source_id:
+        clauses.append(and_(Comic.source == source, Comic.source_id == source_id))
     if upc:
         clauses.append(Comic.upc == upc)
     if comicvine_id:
@@ -184,8 +198,9 @@ async def _find_duplicate(session: AsyncSession, *, isbn_13, isbn_10, upc, comic
         clauses.append(Comic.metron_id == metron_id)
     if not clauses:
         return None
-    from sqlalchemy import or_
-    result = await session.exec(select(Comic).where(or_(*clauses)).limit(1))
+    result = await session.exec(
+        select(Comic).where(or_(*clauses)).order_by(Comic.id).limit(1)
+    )
     return result.first()
 
 
@@ -202,7 +217,8 @@ async def _download_and_store_cover(comic_id: int, remote_url: str) -> None:
         return
     async with SessionLocal() as session:
         comic = await session.get(Comic, comic_id)
-        if comic is None:
+        # Gone, or pointed at another cover while this one downloaded.
+        if comic is None or comic.cover_url_remote != remote_url:
             return
         comic.cover_url_local = local_url
         comic.updated_at = datetime.now(UTC)
@@ -499,6 +515,9 @@ async def _attach_inferred_series(comic_id: int) -> None:
     # / writes from Phase 2 are done; we can hold this session as
     # long as we like.
     async with SessionLocal() as session:
+        # The lookups above can take a while; the comic may be gone.
+        if await session.get(Comic, comic_id) is None:
+            return
         for group, canonical_name, canonical_article, issues, canceled in resolved:
             # Look up by canonical name first. If absent AND the
             # canonical differs from the guess, also check the guess —
@@ -541,8 +560,7 @@ async def _attach_inferred_series(comic_id: int) -> None:
                 # updating an instance's primary key columns cleanly
                 # (the (comic_id, series_id) composite would change),
                 # and we may already have rows at the destination PK.
-                from sqlalchemy import update as sa_update, delete as sa_delete, text
-                from app.models import ComicSeries as _CS
+                from sqlalchemy import update as sa_update, delete as sa_delete
                 # Snapshot ids before we drop the ORM-managed instance.
                 # Accessing `.id` after a `session.delete()` triggers a
                 # lazy-load outside the greenlet context and explodes.
@@ -554,19 +572,9 @@ async def _attach_inferred_series(comic_id: int) -> None:
                     .where(Comic.series_id == gid)
                     .values(series_id=eid)
                 )
-                # 2. Copy guess link rows into canonical rows. INSERT
-                #    OR IGNORE handles the case where a comic is
-                #    already linked to both (would-be PK collision).
-                await session.exec(text(
-                    "INSERT OR IGNORE INTO comicseries "
-                    "  (comic_id, series_id, is_primary, created_at) "
-                    "SELECT comic_id, :canonical, is_primary, created_at "
-                    "FROM comicseries WHERE series_id = :guess"
-                ).bindparams(canonical=eid, guess=gid))
-                # 3. Drop all guess-pointed link rows + the guess row.
-                await session.exec(
-                    sa_delete(_CS).where(_CS.series_id == gid)
-                )
+                # 2. Move the guess's link rows, then drop the guess row.
+                from app.services.series_merge import move_series_links
+                await move_series_links(session, gid, eid)
                 await session.exec(
                     sa_delete(Series).where(Series.id == gid)
                 )
@@ -898,6 +906,8 @@ async def add_confirm(
         upc=fields["upc"],
         comicvine_id=fields["comicvine_id"],
         metron_id=fields["metron_id"],
+        source=fields["source"],
+        source_id=fields["source_id"],
     )
     if duplicate is not None:
         existing_copies = await _copy_count(session, duplicate.id)
@@ -906,6 +916,13 @@ async def add_confirm(
             "partials/_duplicate.html",
             {"comic": duplicate, "copies": existing_copies, "fields": fields},
         )
+    return await _render_confirm(request, session, fields)
+
+
+async def _render_confirm(
+    request: Request, session: AsyncSession, fields: dict, *, error: str = "",
+) -> HTMLResponse:
+    """The confirm form, pre-filled with `fields`."""
     # Pre-fill the fandom picker with `star wars` when the candidate came
     # from Wookieepedia (we know it's SW). Otherwise leave empty.
     from app.services.fandoms import list_fandoms
@@ -916,7 +933,7 @@ async def add_confirm(
     # issues commonly have 10+ variants — letting the user pick now
     # avoids manual cover-URL pasting later. Falls back to an empty
     # list when the source/candidate doesn't expose a gallery.
-    candidate = await _refetch_candidate(source, source_id)
+    candidate = await _refetch_candidate(fields["source"], fields["source_id"])
     cover_variants = (candidate.cover_variants if candidate else [])
     # Existing series names power the autocomplete on the Series field.
     # Lets the user pick "The Sandman" when adding Vol. 2 instead of
@@ -931,6 +948,7 @@ async def add_confirm(
             "current_fandom": current_fandom,
             "cover_variants": cover_variants,
             "series_options": series_options,
+            "error": error,
         },
     )
 
@@ -975,6 +993,18 @@ async def add_save(
     else:
         comic = None
 
+    title, series = title.strip(), series.strip()
+    if comic is None and not title and not series:
+        return await _render_confirm(request, session, {
+            "title": None, "series": None, "issue_number": issue_number,
+            "publisher": publisher, "cover_date": cover_date,
+            "description": description, "page_count": page_count,
+            "isbn_10": isbn_10, "isbn_13": isbn_13, "upc": upc,
+            "comicvine_id": comicvine_id, "metron_id": metron_id,
+            "cover_url_remote": cover_url_remote, "source": source,
+            "source_id": source_id, "creators_json": creators_json,
+        }, error="Give it a title or a series, so you can find it again.")
+
     if comic is None:
         publisher_row = await _get_or_create_publisher(session, publisher or None)
         # If we have a publisher but no explicit series (common with OL trades
@@ -992,7 +1022,7 @@ async def add_save(
             series_id=series_row.id if series_row else None,
             title=title or None,
             issue_number=issue_number or None,
-            cover_date=_parse_date(cover_date),
+            cover_date=parse_date(cover_date),
             page_count=int(page_count) if page_count.isdigit() else None,
             isbn_10=isbn_10 or None,
             isbn_13=isbn_13 or None,
@@ -1011,27 +1041,10 @@ async def add_save(
         session.add(comic)
         await session.commit()
         await session.refresh(comic)
-        # Mirror the primary series link into the multi-series link
-        # table. The Comic's `series_id` stays as the "primary" pointer
-        # for backward-compat queries; ComicSeries is the source of
-        # truth for membership-aware views. Guard against duplicate
-        # inserts — the lifespan backfill may have already created
-        # this row (it runs on every cold start across the shared
-        # test DB, and an end user re-saving the same comic shouldn't
-        # crash either).
-        if comic.series_id is not None:
-            from app.models import ComicSeries
-            already = (await session.exec(
-                select(ComicSeries).where(
-                    ComicSeries.comic_id == comic.id,
-                    ComicSeries.series_id == comic.series_id,
-                )
-            )).first()
-            if already is None:
-                session.add(ComicSeries(
-                    comic_id=comic.id, series_id=comic.series_id, is_primary=True,
-                ))
-                await session.commit()
+        # Mirror the primary series into the multi-series link table.
+        from app.services.series_links import set_primary_series
+        await set_primary_series(session, comic, comic.series_id)
+        await session.commit()
         if comic.cover_url_remote:
             background.add_task(_download_and_store_cover, comic.id, comic.cover_url_remote)
 
@@ -1221,7 +1234,6 @@ async def _backfill_metadata(
     refreshing.
     """
     from app.services.csv_import import translate_format as _norm_format
-    from datetime import date as _date
 
     changed = False
     field_map = {
@@ -1243,11 +1255,13 @@ async def _backfill_metadata(
     }
     # cover_date arrives as a string; coerce so the column accepts it.
     if candidate.cover_date:
-        try:
-            iso = candidate.cover_date[:10]
-            field_map["cover_date"] = _date.fromisoformat(iso)
-        except (TypeError, ValueError):
-            pass
+        # An exact date always applies; "2015" or "July 2015" only fills a
+        # gap, so a refresh doesn't replace a full date with a vaguer one.
+        exact = re.match(r"\d{4}-\d\d-\d\d", candidate.cover_date)
+        if exact or comic.cover_date is None:
+            field_map["cover_date"] = parse_date(
+                exact.group() if exact else candidate.cover_date
+            )
 
     # Source-only fields never surface on the confirm form, so the user
     # can't have a manual edit we'd be clobbering. Always write them

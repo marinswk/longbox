@@ -22,6 +22,8 @@ What's intentionally out of scope:
 
 from __future__ import annotations
 
+import logging
+
 from datetime import UTC, date, datetime
 from typing import Any, Optional
 
@@ -45,6 +47,8 @@ from app.models import (
     StoryArc,
     Tag,
 )
+
+log = logging.getLogger(__name__)
 
 # Bumped to 2 when Wishlist + PullList tables were dropped, then to 3
 # when fandom moved from Series → Comic, then to 4 when the
@@ -121,6 +125,44 @@ async def export_all(session: AsyncSession) -> dict[str, Any]:
     return payload
 
 
+# Columns pointing at another exported table: (column, target, required).
+# A row whose required parent is missing is a leftover from an old
+# delete; an optional reference is cleared instead.
+_REFERENCES: dict[str, list[tuple[str, str, bool]]] = {
+    "series": [("publisher_id", "publishers", False)],
+    "comics": [("series_id", "series", False)],
+    "copies": [("comic_id", "comics", True)],
+    "comic_creators": [("comic_id", "comics", True), ("creator_id", "creators", True)],
+    "comic_characters": [("comic_id", "comics", True), ("character_id", "characters", True)],
+    "comic_arcs": [("comic_id", "comics", True), ("arc_id", "story_arcs", True)],
+    "comic_tags": [("comic_id", "comics", True), ("tag_id", "tags", True)],
+    "comic_series": [("comic_id", "comics", True), ("series_id", "series", True)],
+    "comic_containment": [("parent_id", "comics", True), ("child_id", "comics", True)],
+}
+
+
+def _without_dangling(key: str, rows: list[dict], ids: dict[str, set]) -> list[dict]:
+    """Backups taken before foreign keys were enforced can hold links to
+    rows that no longer exist; the database would refuse the restore."""
+    kept: list[dict] = []
+    for raw in rows:
+        row = dict(raw)
+        keep = True
+        for column, target, required in _REFERENCES.get(key, []):
+            value = row.get(column)
+            if value in ids[target] or (value is None and not required):
+                continue
+            if required:
+                keep = False
+                break
+            row[column] = None
+        if keep:
+            kept.append(row)
+    if len(kept) != len(rows):
+        log.warning("restore: skipped %d leftover row(s) in %s", len(rows) - len(kept), key)
+    return kept
+
+
 async def import_all(
     session: AsyncSession,
     payload: dict[str, Any],
@@ -152,8 +194,10 @@ async def import_all(
         for _key, model in _DELETE_ORDER:
             await session.exec(delete(model))
 
+    ids: dict[str, set] = {}
     for key, model in _ENTITIES_IN_ORDER:
-        rows = payload.get(key) or []
+        rows = _without_dangling(key, payload.get(key) or [], ids)
+        ids[key] = {row["id"] for row in rows if "id" in row}
         for raw in rows:
             coerced = {k: _coerce(k, v) for k, v in raw.items()}
             session.add(model(**coerced))

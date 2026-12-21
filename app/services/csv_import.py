@@ -8,6 +8,7 @@ Quirks handled:
   * Section-header rows (only one cell populated — typically the `Fandom`
     column) acting as visual dividers — skipped, but counted.
   * Fully-empty rows — skipped, counted.
+  * Cells written as `="123"` — the quoted text is kept.
 
 Returns a `ParsedCSV` with:
   * `headers`: original headers, in order, with leading empties dropped
@@ -89,6 +90,14 @@ def _is_section_row(values: list[str]) -> bool:
     return populated <= 1 and populated >= 1  # one populated; zero is "empty"
 
 
+def _unquote_formula(cell: str) -> str:
+    """`="978…"` keeps a spreadsheet from mangling long numbers (Goodreads
+    exports write ISBNs that way); only the text inside is data."""
+    if cell.startswith('="') and cell.endswith('"') and len(cell) > 2:
+        return cell[2:-1].strip()
+    return cell
+
+
 def _is_empty_row(values: list[str]) -> bool:
     return not any((v or "").strip() for v in values)
 
@@ -131,7 +140,7 @@ def parse_csv(blob: bytes) -> ParsedCSV:
         row_dict: dict[str, str] = {}
         for i, header in enumerate(headers):
             cell = values[i] if i < len(values) else ""
-            row_dict[header] = (cell or "").strip()
+            row_dict[header] = _unquote_formula((cell or "").strip())
         parsed.rows.append(row_dict)
 
     return parsed

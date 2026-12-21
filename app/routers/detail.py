@@ -14,7 +14,7 @@ comic) use HX-Redirect so the browser navigates away.
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -28,6 +28,7 @@ from fastapi import (
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.services import covers
+from app.services.dates import parse_date
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import or_
 from sqlmodel import select
@@ -48,6 +49,7 @@ from app.models import (
 )
 from app.routers.add import (
     _backfill_metadata,
+    _download_and_store_cover,
     _ensure_tag,
     _persist_arcs,
     _persist_creators,
@@ -106,17 +108,6 @@ APP_DIR = Path(__file__).resolve().parents[1]
 templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
-
-
-def _parse_date(value: Optional[str]) -> Optional[date]:
-    if not value:
-        return None
-    for fmt in ("%Y-%m-%d", "%Y"):
-        try:
-            return datetime.strptime(value, fmt).date()
-        except ValueError:
-            continue
-    return None
 
 
 def _parse_float(value: Optional[str]) -> Optional[float]:
@@ -281,6 +272,7 @@ async def comic_edit(
     comic_id: int,
     request: Request,
     session: SessionDep,
+    background: BackgroundTasks,
     title: str = Form(""),
     issue_number: str = Form(""),
     variant: str = Form(""),
@@ -309,11 +301,16 @@ async def comic_edit(
     comic.title = title or None
     comic.issue_number = issue_number or None
     comic.variant = variant or None
-    comic.cover_date = _parse_date(cover_date)
+    comic.cover_date = parse_date(cover_date)
     comic.page_count = _parse_int(page_count)
     comic.isbn_10 = isbn_10 or None
     comic.isbn_13 = isbn_13 or None
     comic.upc = upc or None
+    if cover_url_remote and cover_url_remote != comic.cover_url_remote:
+        # The local file shows the old image: drop it, so the new URL
+        # displays right away, and fetch a fresh copy.
+        comic.cover_url_local = None
+        background.add_task(_download_and_store_cover, comic_id, cover_url_remote)
     comic.cover_url_remote = cover_url_remote or None
     comic.description = description or None
     comic.cover_price_eur = _parse_float(cover_price_eur)
@@ -339,38 +336,41 @@ async def comic_edit(
     # accidentally orphan their series.
     series_name_clean = (series_name or "").strip()
     publisher_clean = (publisher or "").strip()
-    if (series_name_clean or publisher_clean) and comic.series_id:
+    if comic.series_id is None and publisher_clean and not series_name_clean:
+        # The publisher hangs off the series; like /add/save, fall back
+        # to the title so it has something to attach to.
+        series_name_clean = title.strip()
+    if series_name_clean or (publisher_clean and comic.series_id):
         from app.routers.add import (
             _get_or_create_publisher, _get_or_create_series,
         )
+        from app.services.series_links import set_primary_series
+        pub_row = (
+            await _get_or_create_publisher(session, publisher_clean)
+            if publisher_clean else None
+        )
+        current_series = (
+            await session.get(Series, comic.series_id) if comic.series_id else None
+        )
+        target_series = current_series
         # If the user typed a different series name, move the comic
         # (find-or-create), so we don't rewrite the parent series's name
         # and accidentally rename it for every sibling comic too.
-        target_series_id: int | None = comic.series_id
-        if series_name_clean:
-            current_series = await session.get(Series, comic.series_id)
-            if current_series is None or current_series.name != series_name_clean:
-                pub_for_series = None
-                if publisher_clean:
-                    pub_row = await _get_or_create_publisher(session, publisher_clean)
-                    pub_for_series = pub_row.id if pub_row else None
-                elif current_series:
-                    pub_for_series = current_series.publisher_id
-                new_series = await _get_or_create_series(
-                    session, series_name_clean, pub_for_series,
-                )
-                if new_series:
-                    target_series_id = new_series.id
-                    comic.series_id = new_series.id
-
-        # Publisher edit applies to the (possibly newly-assigned) series.
-        if publisher_clean and target_series_id is not None:
-            ser = await session.get(Series, target_series_id)
-            if ser is not None:
-                pub_row = await _get_or_create_publisher(session, publisher_clean)
-                if pub_row and ser.publisher_id != pub_row.id:
-                    ser.publisher_id = pub_row.id
-                    session.add(ser)
+        if series_name_clean and (
+            current_series is None or current_series.name != series_name_clean
+        ):
+            pub_id = pub_row.id if pub_row else (
+                current_series.publisher_id if current_series else None
+            )
+            target_series = await _get_or_create_series(
+                session, series_name_clean, pub_id,
+            )
+        if target_series is not None:
+            await set_primary_series(session, comic, target_series.id)
+            # Publisher edit applies to the (possibly newly-assigned) series.
+            if pub_row and target_series.publisher_id != pub_row.id:
+                target_series.publisher_id = pub_row.id
+                session.add(target_series)
 
     comic.updated_at = datetime.now(UTC)
     session.add(comic)
@@ -506,62 +506,9 @@ async def comic_delete(comic_id: int, session: SessionDep) -> Response:
     if comic is None:
         raise HTTPException(status_code=404, detail="comic not found")
 
-    # Snapshot every series this comic was linked to — primary FK +
-    # multi-series link table. We'll check each one for orphan-status
-    # after the comic is gone.
-    from app.models import ComicSeries, ComicContainment
-    from sqlalchemy import func as _func, delete as sa_delete
-    linked_series_ids: set[int] = set()
-    if comic.series_id is not None:
-        linked_series_ids.add(comic.series_id)
-    link_rows = (await session.exec(
-        select(ComicSeries.series_id).where(ComicSeries.comic_id == comic_id)
-    )).all()
-    for r in link_rows:
-        linked_series_ids.add(r if isinstance(r, int) else r[0])
-
-    # Cascade: drop link rows (ComicSeries + ComicContainment in both
-    # directions) before the comic itself, so we don't leave dangling
-    # FK references.
-    await session.exec(sa_delete(ComicSeries).where(ComicSeries.comic_id == comic_id))
-    await session.exec(sa_delete(ComicContainment).where(ComicContainment.parent_id == comic_id))
-    await session.exec(sa_delete(ComicContainment).where(ComicContainment.child_id == comic_id))
-    copies = await session.exec(select(Copy).where(Copy.comic_id == comic_id))
-    for c in copies.all():
-        await session.delete(c)
-    await session.delete(comic)
-    await session.commit()
-
-    # Auto-prune every now-orphan series: any of the previously-linked
-    # series rows that no longer has any Comic referencing it (via
-    # Comic.series_id OR ComicSeries pointing at a still-existing
-    # comic) gets deleted so the library facets / dropdowns don't
-    # keep ghost entries. Publishers are left alone — they can be
-    # referenced by other series we still have.
-    #
-    # The link-count JOINs to Comic so dangling ComicSeries rows
-    # (pointing at comic_ids that no longer exist) don't accidentally
-    # protect the series from being pruned.
-    for sid in linked_series_ids:
-        primary_refs = (await session.exec(
-            select(_func.count(Comic.id)).where(Comic.series_id == sid)
-        )).first()
-        primary_n = primary_refs[0] if isinstance(primary_refs, tuple) else primary_refs
-        link_refs = (await session.exec(
-            select(_func.count())
-            .select_from(ComicSeries)
-            .join(Comic, Comic.id == ComicSeries.comic_id)
-            .where(ComicSeries.series_id == sid)
-        )).first()
-        link_n = link_refs[0] if isinstance(link_refs, tuple) else link_refs
-        if int(primary_n or 0) == 0 and int(link_n or 0) == 0:
-            # Drop any dangling link rows that point at gone comics
-            # before deleting the series — keeps the FK cleanup tidy.
-            await session.exec(sa_delete(ComicSeries).where(ComicSeries.series_id == sid))
-            ghost = await session.get(Series, sid)
-            if ghost is not None:
-                await session.delete(ghost)
-    await session.commit()
+    # Takes the copies, every link row and any series left empty with it.
+    from app.services.comic_delete import delete_comics
+    await delete_comics(session, [comic_id])
 
     return Response(status_code=204, headers={"HX-Redirect": "/library"})
 
@@ -625,7 +572,7 @@ async def add_copy(
         condition=condition or None,
         storage_location=storage_location or None,
         price_paid_eur=_parse_float(price_paid_eur),
-        purchase_date=_parse_date(purchase_date),
+        purchase_date=parse_date(purchase_date),
         read_status=read_status or None,
         notes=notes or None,
         variant_name=v_name,
@@ -659,9 +606,9 @@ async def edit_copy(
     copy.condition = condition or None
     copy.storage_location = storage_location or None
     copy.price_paid_eur = _parse_float(price_paid_eur)
-    copy.purchase_date = _parse_date(purchase_date)
+    copy.purchase_date = parse_date(purchase_date)
     copy.read_status = read_status or None
-    copy.date_read = _parse_date(date_read)
+    copy.date_read = parse_date(date_read)
     copy.notes = notes or None
     # Only touch variant fields when the form actually sent a choice
     # (the edit form may have been submitted before variant UI rolled

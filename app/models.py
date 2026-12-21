@@ -15,6 +15,9 @@ class Publisher(SQLModel, table=True):
 
 
 class Series(SQLModel, table=True):
+    # Deleted IDs are never handed out again (migration 0013).
+    __table_args__ = {"sqlite_autoincrement": True}
+
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(index=True)
     publisher_id: Optional[int] = Field(default=None, foreign_key="publisher.id", index=True)
@@ -42,6 +45,9 @@ class Series(SQLModel, table=True):
 
 
 class Comic(SQLModel, table=True):
+    # Deleted IDs are never handed out again (migration 0013).
+    __table_args__ = {"sqlite_autoincrement": True}
+
     id: Optional[int] = Field(default=None, primary_key=True)
     series_id: Optional[int] = Field(default=None, foreign_key="series.id", index=True)
 

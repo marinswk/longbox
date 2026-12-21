@@ -1,8 +1,12 @@
 <div class="panel rounded-3xl p-6">
   <h3 class="font-display text-2xl tracking-wide">CONFIRM</h3>
   <p class="mt-1 text-sm text-gray-600">
-    Review and tweak the metadata before saving. Anything blank is fair game.
+    Review and tweak the metadata before saving. It needs a title or a series;
+    anything else can stay blank.
   </p>
+  {% if error %}
+  <p role="alert" class="mt-3 rounded-lg border-2 border-black bg-red-100 px-3 py-2 text-sm font-semibold">{{ error }}</p>
+  {% endif %}
 
   <div class="mt-4 flex gap-4">
     {% if fields.cover_url_remote %}
@@ -90,7 +94,7 @@
       {{ field('series', 'Series', fields.series, placeholder='type or pick an existing series', list='series-options') }}
       {{ field('issue_number', 'Issue #', fields.issue_number) }}
       {{ field('publisher', 'Publisher', fields.publisher) }}
-      {{ field('cover_date', 'Cover date', fields.cover_date, placeholder='YYYY or YYYY-MM-DD') }}
+      {{ field('cover_date', 'Cover date', fields.cover_date, placeholder='2015, July 2015 or 2015-07-04') }}
       {{ field('page_count', 'Pages', fields.page_count, type='number') }}
       {{ field('isbn_13', 'ISBN-13', fields.isbn_13) }}
       {{ field('isbn_10', 'ISBN-10', fields.isbn_10) }}

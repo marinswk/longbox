@@ -21,10 +21,12 @@ from pathlib import Path
 from typing import Annotated, Optional
 
 from datetime import UTC, datetime
+from urllib.parse import urlencode
+
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import extract, func, or_
+from sqlalchemy import Float, case, cast, extract, func, or_
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -54,6 +56,24 @@ SORT_VALUES = {
     "cover_date_desc",
     "series_asc",       # by series name, then issue_number for stable order
 }
+
+
+def _issue_order() -> list:
+    """Issue numbers are text ("10", "1.5", "Annual 1"). Order the
+    numeric ones by value, then the others by name, then the unset."""
+    number = Comic.issue_number
+    return [
+        case((number.is_(None), 2), (number.op("GLOB")("[0-9]*"), 0), else_=1),
+        cast(number, Float),
+        number,
+    ]
+
+
+def _back_to_library(return_to: str) -> str:
+    """The library view a bulk action came from. The value arrives in the
+    form, so anything but a library URL is ignored: it could send the
+    browser to another site."""
+    return return_to if re.match(r"/library(\?|$)", return_to or "") else "/library"
 
 
 def _drop_empty(values: list[str]) -> list[str]:
@@ -266,7 +286,7 @@ async def _query_page(
         "cover_date_asc":  [Comic.cover_date.asc().nullslast(), Comic.id.desc()],
         "cover_date_desc": [Comic.cover_date.desc().nullslast(), Comic.id.desc()],
         "series_asc":      [Series.name.asc().nullslast(),
-                            Comic.issue_number.asc().nullslast(),
+                            *_issue_order(),
                             Comic.id.desc()],
     }
     order_clauses = sort_clauses_map.get(sort, sort_clauses_map["added_desc"])
@@ -341,8 +361,22 @@ def _grid_context(
     read_statuses=(),
     storages=(),
     fandoms=(),
+    include_tracked: bool = False,
+    sort: str = "added_desc",
 ) -> dict:
+    # Everything but the page number, for the Prev / Next links.
+    page_query = urlencode({
+        "publisher": publishers, "series": series_names, "year": years,
+        "tag": tag_names, "format": formats, "canon": canons, "era": eras,
+        "arc": arcs, "read_status": read_statuses, "storage": storages,
+        "fandom": fandoms, "q": [q] if q else [], "group": group,
+        "sort": sort, "tracked": ["1"] if include_tracked else [],
+        "page_size": page_size,
+    }, doseq=True)
     return {
+        "include_tracked": include_tracked,
+        "sort": sort,
+        "page_query": page_query,
         "groups": _group_items(items, group),
         "total": total,
         "page": page,
@@ -435,9 +469,8 @@ async def library_page(
         tag_names=tag, q=q, group=group, facets=facets,
         formats=format, canons=canon, eras=era, arcs=arc,
         read_statuses=read_status, storages=storage, fandoms=fandom,
+        include_tracked=include_tracked, sort=sort,
     )
-    ctx["include_tracked"] = include_tracked
-    ctx["sort"] = sort
     return templates.TemplateResponse(request, "library.html", ctx)
 
 
@@ -503,6 +536,7 @@ async def library_grid(
         tag_names=tag, q=q, group=group,
         formats=format, canons=canon, eras=era, arcs=arc,
         read_statuses=read_status, storages=storage, fandoms=fandom,
+        include_tracked=include_tracked, sort=sort,
         facets={"publishers": [], "series": [], "years": [], "tags": [],
                 "formats": [], "canons": [], "eras": [], "arcs": [],
                 "read_statuses": [], "storages": [], "fandoms": []},
@@ -541,7 +575,7 @@ async def library_bulk_edit(
     filters are preserved.
     """
     if not comic_id:
-        return RedirectResponse(url=return_to, status_code=303)
+        return RedirectResponse(url=_back_to_library(return_to), status_code=303)
 
     comics = (
         await session.exec(select(Comic).where(Comic.id.in_(comic_id)))
@@ -644,7 +678,7 @@ async def library_bulk_edit(
             )
 
     await session.commit()
-    return RedirectResponse(url=return_to or "/library", status_code=303)
+    return RedirectResponse(url=_back_to_library(return_to), status_code=303)
 
 
 # ---------------------------------------------------------------------------
@@ -669,68 +703,9 @@ async def library_bulk_delete(
     the same shape.
     """
     if not comic_id or confirm != "yes":
-        return RedirectResponse(url=return_to or "/library", status_code=303)
+        return RedirectResponse(url=_back_to_library(return_to), status_code=303)
 
-    from sqlalchemy import delete as sa_delete
+    from app.services.comic_delete import delete_comics
+    await delete_comics(session, comic_id)
 
-    # Snapshot every series these comics were linked to — primary FK
-    # AND the multi-series link table — so we can orphan-prune
-    # afterwards. Previously we only snapshotted Comic.series_id,
-    # which missed inferred non-primary series; deleting an omnibus
-    # left "Star Wars: Knights of the Old Republic (comic series)"
-    # behind as a ghost in the library facets.
-    from app.models import ComicSeries, ComicContainment, ComicCreator
-    series_ids: set[int] = set()
-    primary_rows = (
-        await session.exec(
-            select(Comic.series_id).where(Comic.id.in_(comic_id))
-        )
-    ).all()
-    for r in primary_rows:
-        v = r[0] if isinstance(r, tuple) else r
-        if v is not None:
-            series_ids.add(v)
-    link_rows = (
-        await session.exec(
-            select(ComicSeries.series_id).where(ComicSeries.comic_id.in_(comic_id))
-        )
-    ).all()
-    for r in link_rows:
-        v = r[0] if isinstance(r, tuple) else r
-        if v is not None:
-            series_ids.add(v)
-
-    # Cascade delete: link tables first, then Copy, then Comic.
-    await session.exec(sa_delete(ComicTag).where(ComicTag.comic_id.in_(comic_id)))
-    await session.exec(sa_delete(ComicArc).where(ComicArc.comic_id.in_(comic_id)))
-    await session.exec(sa_delete(ComicCreator).where(ComicCreator.comic_id.in_(comic_id)))
-    await session.exec(sa_delete(ComicSeries).where(ComicSeries.comic_id.in_(comic_id)))
-    await session.exec(sa_delete(ComicContainment).where(ComicContainment.parent_id.in_(comic_id)))
-    await session.exec(sa_delete(ComicContainment).where(ComicContainment.child_id.in_(comic_id)))
-    await session.exec(sa_delete(Copy).where(Copy.comic_id.in_(comic_id)))
-    await session.exec(sa_delete(Comic).where(Comic.id.in_(comic_id)))
-    await session.commit()
-
-    # Prune now-empty series so the library facets don't show ghosts.
-    # A series is "empty" when no Comic.series_id and no ComicSeries
-    # row references it.
-    if series_ids:
-        for sid in series_ids:
-            primary_n = (await session.exec(
-                select(func.count(Comic.id)).where(Comic.series_id == sid)
-            )).first()
-            primary_n = primary_n[0] if isinstance(primary_n, tuple) else primary_n
-            link_n = (await session.exec(
-                select(func.count())
-                .select_from(ComicSeries)
-                .join(Comic, Comic.id == ComicSeries.comic_id)
-                .where(ComicSeries.series_id == sid)
-            )).first()
-            link_n = link_n[0] if isinstance(link_n, tuple) else link_n
-            if int(primary_n or 0) == 0 and int(link_n or 0) == 0:
-                ghost = await session.get(Series, sid)
-                if ghost is not None:
-                    await session.delete(ghost)
-        await session.commit()
-
-    return RedirectResponse(url=return_to or "/library", status_code=303)
+    return RedirectResponse(url=_back_to_library(return_to), status_code=303)

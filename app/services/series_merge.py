@@ -17,6 +17,25 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.models import Comic, ComicSeries, Series
 
 
+async def move_series_links(
+    session: AsyncSession, source_id: int, target_id: int,
+) -> None:
+    """Re-point every multi-series link from one series to another.
+    INSERT OR IGNORE handles a comic already linked to both (it would
+    collide on the primary key); so does skipping links whose comic is
+    gone. The caller commits."""
+    await session.exec(text(
+        "INSERT OR IGNORE INTO comicseries "
+        "  (comic_id, series_id, is_primary, created_at) "
+        "SELECT comic_id, :tgt, is_primary, created_at "
+        "FROM comicseries WHERE series_id = :src "
+        "  AND comic_id IN (SELECT id FROM comic)"
+    ).bindparams(tgt=target_id, src=source_id))
+    await session.exec(
+        sa_delete(ComicSeries).where(ComicSeries.series_id == source_id)
+    )
+
+
 async def merge_series(
     session: AsyncSession, source_id: int, target_id: int,
 ) -> bool:
@@ -53,17 +72,7 @@ async def merge_series(
         .where(Comic.series_id == source_id)
         .values(series_id=target_id, updated_at=datetime.now(UTC))
     )
-    # Move multi-series links. INSERT OR IGNORE handles a comic that
-    # is already linked to both source and target (PK collision).
-    await session.exec(text(
-        "INSERT OR IGNORE INTO comicseries "
-        "  (comic_id, series_id, is_primary, created_at) "
-        "SELECT comic_id, :tgt, is_primary, created_at "
-        "FROM comicseries WHERE series_id = :src"
-    ).bindparams(tgt=target_id, src=source_id))
-    await session.exec(
-        sa_delete(ComicSeries).where(ComicSeries.series_id == source_id)
-    )
+    await move_series_links(session, source_id, target_id)
     session.add(target)
     await session.delete(source)
     await session.commit()
