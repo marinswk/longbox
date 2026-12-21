@@ -197,8 +197,9 @@ async def commit_session(
 ) -> CommitSummary:
     """Process every committable row in the session."""
     from sqlmodel import select
-    rows = (await session.exec(
-        select(ImportRow)
+    session_id = sess.id
+    row_ids = (await session.exec(
+        select(ImportRow.id)
         .where(ImportRow.session_id == sess.id)
         .order_by(ImportRow.row_index.asc())
     )).all()
@@ -207,7 +208,9 @@ async def commit_session(
     config = json.loads(sess.config or "{}")
     summary = CommitSummary()
 
-    for row in rows:
+    for row_id in row_ids:
+        row = await session.get(ImportRow, row_id)
+        row_index = row.row_index
         if row.status in ("skipped", "errored", "committed"):
             summary.skipped += 1
             continue
@@ -231,13 +234,18 @@ async def commit_session(
                 summary.comic_ids.append(comic_id)
             session.add(row)
             await session.commit()
-        except Exception as exc:  # pragma: no cover — defensive
+        except Exception as exc:
+            # Without a rollback the session refuses all further work. It
+            # also expires every loaded object, so fetch them again.
+            await session.rollback()
+            row = await session.get(ImportRow, row_id)
+            sess = await session.get(ImportSession, session_id)
             row.status = "errored"
             row.error = str(exc)[:200]
             session.add(row)
             await session.commit()
             summary.errored += 1
-            summary.errors.append((row.row_index, str(exc)[:200]))
+            summary.errors.append((row_index, str(exc)[:200]))
 
     sess.state = "done"
     session.add(sess)

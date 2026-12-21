@@ -36,7 +36,7 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.db import get_session
-from app.models import Comic, ComicContainment, Copy, Publisher, Series
+from app.models import Comic, ComicContainment, Copy
 from app.services import wookieepedia
 
 router = APIRouter(tags=["containment"])
@@ -100,31 +100,12 @@ async def _create_stub_from_wookieepedia(
     if cand is None:
         return None
 
-    publisher_row = None
-    if cand.publisher:
-        result = await session.exec(
-            select(Publisher).where(Publisher.name == cand.publisher)
-        )
-        publisher_row = result.first()
-        if publisher_row is None:
-            slug = (cand.publisher or "").lower().replace(" ", "-") or "unknown"
-            publisher_row = Publisher(name=cand.publisher, slug=slug)
-            session.add(publisher_row)
-            await session.flush()
-
-    series_row = None
-    if cand.series:
-        result = await session.exec(
-            select(Series).where(Series.name == cand.series)
-        )
-        series_row = result.first()
-        if series_row is None:
-            series_row = Series(
-                name=cand.series,
-                publisher_id=publisher_row.id if publisher_row else None,
-            )
-            session.add(series_row)
-            await session.flush()
+    # Late import to avoid a cycle.
+    from app.routers.add import _get_or_create_publisher, _get_or_create_series
+    publisher_row = await _get_or_create_publisher(session, cand.publisher)
+    series_row = await _get_or_create_series(
+        session, cand.series, publisher_row.id if publisher_row else None,
+    )
 
     from app.routers.add import _parse_date  # late import to avoid cycle
     stub = Comic(

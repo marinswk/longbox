@@ -51,14 +51,32 @@ def _slugify(name: str) -> str:
     return s or "unknown"
 
 
+def _publisher_key(name: str) -> str:
+    """Letters and digits only, in any script: "Dark-Horse" and
+    "Dark Horse" are one publisher, two Japanese names are not."""
+    return re.sub(r"[\W_]+", "", name.casefold())
+
+
 async def _get_or_create_publisher(session: AsyncSession, name: Optional[str]) -> Optional[Publisher]:
+    name = (name or "").strip()
     if not name:
         return None
-    result = await session.exec(select(Publisher).where(Publisher.name == name))
-    existing = result.first()
+    rows = (await session.exec(select(Publisher).order_by(Publisher.id))).all()
+    key = _publisher_key(name)
+    existing = next((p for p in rows if p.name == name), None) or next(
+        (p for p in rows if key and _publisher_key(p.name) == key), None
+    )
     if existing is not None:
         return existing
-    pub = Publisher(name=name, slug=_slugify(name))
+    # Different names can share a slug (every non-Latin one slugifies to
+    # "unknown"), and the column is unique.
+    taken = {p.slug for p in rows}
+    base = slug = _slugify(name)
+    n = 2
+    while slug in taken:
+        slug = f"{base}-{n}"
+        n += 1
+    pub = Publisher(name=name, slug=slug)
     session.add(pub)
     await session.flush()
     return pub
