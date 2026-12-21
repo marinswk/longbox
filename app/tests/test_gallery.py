@@ -89,6 +89,7 @@ def test_library_shows_filters_as_removable_tags():
     with _client() as client:
         for n in range(2):
             client.post("/add/save", data={"title": f"GL tag {n}", "series": f"GL {n}", "publisher": "GL & Co"})
+        client.post("/add/save", data={"title": "GL other", "series": "GL other", "publisher": "GL"})
         r = client.get("/library/grid", params={"publisher": "GL & Co", "q": "GL tag"})
         tags = dict((html.unescape(b), html.unescape(a)) for a, b in
                     re.findall(r'<a href="([^"]+)" aria-label="Remove filter ([^"]+)"', r.text))
