@@ -7,7 +7,9 @@ calls (ComicVine + Open Library in parallel) don't share a session.
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -41,6 +43,22 @@ async def prune_expired(*, max_age_days: int | None = None) -> int:
         return int(result.rowcount or 0)
 
 
+# While set (the start-up backfills, see `stale_ok`), an expired row is used
+# as it is instead of being fetched again: background work doesn't need fresh
+# pages, and a batch of rows expiring together would otherwise turn the next
+# start into a burst of requests.
+_stale_ok: ContextVar[bool] = ContextVar("longbox_cache_stale_ok", default=False)
+
+
+@contextmanager
+def stale_ok() -> Iterator[None]:
+    token = _stale_ok.set(True)
+    try:
+        yield
+    finally:
+        _stale_ok.reset(token)
+
+
 async def get_or_set(
     *,
     source: str,
@@ -57,7 +75,7 @@ async def get_or_set(
         row = result.first()
         if row is not None:
             fetched_at = row.fetched_at if row.fetched_at.tzinfo else row.fetched_at.replace(tzinfo=UTC)
-            if _now() - fetched_at <= ttl:
+            if _stale_ok.get() or _now() - fetched_at <= ttl:
                 return json.loads(row.payload)
 
     payload = await fetch()

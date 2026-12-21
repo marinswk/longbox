@@ -17,6 +17,7 @@ from app.routers import (
     duplicates, home, imports, library, lookup, missing, pwa, reading_log,
     search, series as series_router, stats, tags, thumbs,
 )
+from app.services import wookieepedia
 from app.services.covers import covers_dir
 from app.templating import templates
 
@@ -119,7 +120,10 @@ async def lifespan(_app: FastAPI):
 
     if not settings.startup_backfills_in_background:
         await _network_backfills()
-        yield
+        try:
+            yield
+        finally:
+            await wookieepedia.aclose_client()
         return
 
     async def _run() -> None:
@@ -137,6 +141,7 @@ async def lifespan(_app: FastAPI):
         task.cancel()
         with suppress(asyncio.CancelledError):
             await task
+        await wookieepedia.aclose_client()
 
 
 _HEADLINES = {

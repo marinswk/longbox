@@ -119,3 +119,118 @@ def test_network_backfills_run_in_the_background(monkeypatch):
         r = client.get("/health")
         assert r.status_code == 200
     assert cancelled == [True]
+
+
+# --- One shared client, paced background requests, stale cache rows ---------
+# Each Wookieepedia request used to open its own client: a new connection and
+# a new DNS lookup every time, hundreds a minute while the start-up backfill
+# refreshed expired cache rows (homelab finding: the LAN's DNS server
+# rate-limited the Longbox host after every start).
+
+
+@respx.mock
+def test_one_client_is_reused_across_requests(monkeypatch):
+    with _client():
+        pass  # migrations: the cache table
+    made: list[httpx.AsyncClient] = []
+    real = httpx.AsyncClient
+
+    class Counting(real):
+        def __init__(self, *a, **kw):
+            super().__init__(*a, **kw)
+            made.append(self)
+
+    monkeypatch.setattr(wookieepedia.httpx, "AsyncClient", Counting)
+    route = respx.get(wookieepedia.API_URL).mock(
+        return_value=httpx.Response(200, json={"query": {"search": [], "pages": {}}})
+    )
+    tag = str(time.time_ns())  # cache keys nobody has used
+
+    async def run():
+        await wookieepedia._search_titles(f"WK reuse {tag}")
+        await wookieepedia._parse_page(f"WK reuse page {tag}")
+        await wookieepedia._resolve_image_url(f"WK_reuse_{tag}.jpg")
+        await wookieepedia.list_category_members(f"Category:WK reuse {tag}")
+        client = wookieepedia._get_client()
+        await wookieepedia.aclose_client()
+        return client
+
+    client = asyncio.run(run())
+    assert route.call_count == 4
+    assert made == [client]  # one client for all four requests
+    assert client.is_closed  # and the app's shutdown closes it
+
+
+@respx.mock
+def test_paced_requests_keep_their_distance(monkeypatch):
+    monkeypatch.setattr(wookieepedia, "PACED_INTERVAL", 0.05)
+    respx.get(wookieepedia.API_URL).mock(
+        return_value=httpx.Response(200, json={"query": {"search": []}})
+    )
+
+    async def run(paced: bool) -> float:
+        client = wookieepedia._get_client()
+        start = time.monotonic()
+
+        async def one():
+            await wookieepedia._api(client, {"action": "query", "list": "search", "srsearch": "x"})
+
+        if paced:
+            async with wookieepedia.paced():
+                await asyncio.gather(*(one() for _ in range(5)))
+        else:
+            await asyncio.gather(*(one() for _ in range(5)))
+        await wookieepedia.aclose_client()
+        return time.monotonic() - start
+
+    assert asyncio.run(run(True)) >= 4 * 0.05 * 0.9  # 5 requests, 4 gaps
+    assert asyncio.run(run(False)) < 0.1  # a person's lookup isn't held back
+
+
+def test_stale_ok_uses_an_expired_cache_row():
+    from datetime import timedelta
+
+    from app.models import MetadataCache
+    from app.services import cache
+
+    with _client():
+        pass  # migrations
+    key = f"WK stale {time.time_ns()}"
+    calls = []
+
+    async def fetch():
+        calls.append(1)
+        return {"fresh": True}
+
+    async def run():
+        async with SessionLocal() as session:
+            session.add(MetadataCache(
+                source="wk-test", key=key, payload='{"fresh": false}',
+                fetched_at=cache._now() - timedelta(days=400),
+            ))
+            await session.commit()
+        with cache.stale_ok():
+            kept = await cache.get_or_set(source="wk-test", key=key, fetch=fetch)
+        renewed = await cache.get_or_set(source="wk-test", key=key, fetch=fetch)
+        return kept, renewed
+
+    kept, renewed = asyncio.run(run())
+    assert kept == {"fresh": False} and renewed == {"fresh": True}
+    assert len(calls) == 1
+
+
+def test_inference_backfill_runs_paced_and_with_stale_rows(monkeypatch):
+    from app.services import cache
+
+    with _client():
+        pass
+    seen = []
+
+    async def fake(comic_ids):
+        seen.append((wookieepedia._paced.get(), cache._stale_ok.get()))
+        return 0
+
+    monkeypatch.setattr(fandoms, "_infer_for", fake)
+    asyncio.run(fandoms.backfill_inferred_series_from_collected_issues())
+    assert seen == [(True, True)]
+    assert not wookieepedia._paced.get() and not cache._stale_ok.get()
