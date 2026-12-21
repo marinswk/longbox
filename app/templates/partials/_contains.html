@@ -18,7 +18,7 @@
       <a href="/comic/{{ c.id }}" class="block panel rounded-2xl p-2 transition hover:-translate-y-0.5">
         <div class="aspect-[2/3] w-full overflow-hidden rounded border-2 border-black bg-gray-100 {% if not it.owned %}opacity-70{% endif %}">
           {% if cover %}
-            <img src="{{ cover }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+            <img src="{{ cover|thumb(160) }}" alt="" loading="lazy" class="h-full w-full object-cover" />
           {% endif %}
         </div>
         <p class="mt-1 truncate text-xs font-semibold" title="{{ c.title or '(untitled)' }}">

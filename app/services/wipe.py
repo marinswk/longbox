@@ -22,7 +22,7 @@ from app.models import (
     ComicCreator, ComicSeries, ComicTag, Copy, Creator, ImportRow,
     ImportSession, MetadataCache, Publisher, Series, StoryArc, Tag,
 )
-from app.services import covers
+from app.services import covers, thumbs
 
 
 # Reverse-FK order. Children of join tables first, then their parents.
@@ -79,6 +79,7 @@ async def wipe_everything(
                         files_deleted += 1
                     except OSError:
                         pass  # best-effort; the DB is already clean
+        thumbs.clear()
 
     return WipeOutcome(
         rows_deleted=rows_deleted,

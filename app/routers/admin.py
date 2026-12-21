@@ -27,7 +27,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
-from fastapi.templating import Jinja2Templates
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from sqlmodel import select
@@ -36,11 +35,9 @@ from app.db import get_session
 from app.models import Comic, ComicTag, Copy, Publisher, Series, Tag
 from app.services import covers
 from app.services.portability import EXPORT_VERSION, export_all, import_all
+from app.templating import templates
 
 router = APIRouter(tags=["admin"])
-
-APP_DIR = Path(__file__).resolve().parents[1]
-templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 

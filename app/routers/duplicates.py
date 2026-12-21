@@ -14,12 +14,10 @@ glue (filter / sort / group params → render).
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import func
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -29,11 +27,9 @@ from app.models import Comic, Copy, Series
 from app.services.duplicates import (
     apply_filters_and_sort, build_duplicate_index, group_by_series, stats,
 )
+from app.templating import templates
 
 router = APIRouter(tags=["duplicates"])
-
-APP_DIR = Path(__file__).resolve().parents[1]
-templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 

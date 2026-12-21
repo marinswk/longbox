@@ -21,7 +21,7 @@
     <div class="flex gap-4 lg:flex-col">
       <div class="aspect-[2/3] w-32 flex-none overflow-hidden rounded-xl border-2 border-black bg-gray-100 lg:w-full">
         {% if cover %}
-          <img src="{{ cover }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+          <img src="{{ cover|thumb(800) }}" alt="" loading="lazy" class="h-full w-full object-cover" />
         {% endif %}
       </div>
 
@@ -149,7 +149,7 @@
           <a href="/comic/{{ p.id }}" class="block panel rounded-2xl p-2 transition hover:-translate-y-0.5">
             <div class="aspect-[2/3] w-full overflow-hidden rounded border-2 border-black bg-gray-100">
               {% if cover %}
-                <img src="{{ cover }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+                <img src="{{ cover|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />
               {% endif %}
             </div>
             <p class="mt-1 truncate text-xs font-semibold" title="{{ p.title or '(untitled)' }}">

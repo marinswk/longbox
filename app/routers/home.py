@@ -12,12 +12,10 @@ are pure data switches (`is_empty`, populated lists).
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import desc
 from sqlmodel import func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -25,11 +23,9 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.db import get_session
 from app.models import Comic, ComicCreator, Creator, Publisher, Series
 from app.services.series_progress import compute_progress
+from app.templating import templates
 
 router = APIRouter(tags=["home"])
-
-APP_DIR = Path(__file__).resolve().parents[1]
-templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 

@@ -9,18 +9,14 @@ router is just the start trigger + the HTMX-polled status fragment.
 
 from __future__ import annotations
 
-from pathlib import Path
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 
 from app.services.library_cleanup import get_progress, start_cleanup
+from app.templating import templates
 
 router = APIRouter(tags=["cleanup"])
-
-APP_DIR = Path(__file__).resolve().parents[1]
-templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 
 def _render(request: Request) -> HTMLResponse:

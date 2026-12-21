@@ -22,14 +22,12 @@ The fallback covers older comics that pre-date the source linkage.
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Annotated
 
 from collections import Counter, defaultdict
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
-from fastapi.templating import Jinja2Templates
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -42,6 +40,7 @@ from app.models import Comic, Publisher, Series
 from app.services import comicvine, metron, wookieepedia
 from app.services.errors import UpstreamRateLimit
 from app.services.series_progress import compute_progress, match_owned, parse_canceled, parse_expected
+from app.templating import templates
 
 # Map of source-name -> async fetcher that takes a source_id (article
 # title for Wookieepedia, numeric volume/series id for CV/Metron) and
@@ -53,9 +52,6 @@ _FETCHERS: dict[str, callable] = {
 }
 
 router = APIRouter(tags=["series"])
-
-APP_DIR = Path(__file__).resolve().parents[1]
-templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 

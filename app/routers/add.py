@@ -15,12 +15,10 @@ book), UPC, ComicVine ID, Metron ID, or the source's own record ID.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import and_, or_
 from sqlmodel import func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -46,6 +44,7 @@ from app.services.aggregator import search_text as aggregator_search_text
 from app.services.dates import parse_date
 from app.services.isbn import isbn_forms
 from app.services.schemas import LookupCandidate
+from app.templating import templates
 
 
 def _slugify(name: str) -> str:
@@ -172,9 +171,6 @@ async def _list_series_names(session: AsyncSession, limit: int = 1000) -> list[s
     return out
 
 router = APIRouter(tags=["add"])
-
-APP_DIR = Path(__file__).resolve().parents[1]
-templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 

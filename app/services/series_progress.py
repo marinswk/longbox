@@ -127,10 +127,26 @@ class MatchPair:
     trade: Optional[Comic]
 
 
+def _index_titles(pool: list[Comic], *, include_books: bool) -> dict[str, Comic]:
+    """Collected title -> the first comic in `pool` that collects it, under
+    both the exact title and the one without its disambiguator."""
+    from app.services.collected_issues import strip_disambiguator
+
+    index: dict[str, Comic] = {}
+    for c in pool:
+        for title in _collected_titles(c, include_books=include_books):
+            index.setdefault(title, c)
+            norm = strip_disambiguator(title)
+            if norm and norm != title:
+                index.setdefault(norm, c)
+    return index
+
+
 def match_owned(
     expected: list[str],
     comics: list[Comic],
     trade_pool: list[Comic] | None = None,
+    pool_index: dict[str, Comic] | None = None,
 ) -> tuple[list[MatchPair], int]:
     """For each expected entry, find a Comic that satisfies it.
 
@@ -150,6 +166,9 @@ def match_owned(
     that lists it — most importantly crossover/event series (e.g. War
     of the Bounty Hunters), whose tie-in issues are collected in the
     individual ongoing-series TPBs rather than under the event itself.
+
+    `pool_index` is `_index_titles(trade_pool, include_books=False)` made
+    ahead, for a caller that matches many series against one library.
     """
     from app.services.collected_issues import strip_disambiguator
 
@@ -175,17 +194,12 @@ def match_owned(
     # series that merely reprints one story from a multi-story
     # anthology one-shot must not mark that one-shot owned (the
     # `Revelations (2023) 1` regression guard).
-    trade_index: dict[str, Comic] = {}
-    pools: list[tuple[list[Comic], bool]] = [(comics, True)]
-    if trade_pool is not None:
-        pools.append((trade_pool, False))
-    for pool, include_books in pools:
-        for c in pool:
-            for title in _collected_titles(c, include_books=include_books):
-                trade_index.setdefault(title, c)
-                norm = strip_disambiguator(title)
-                if norm and norm != title:
-                    trade_index.setdefault(norm, c)
+    linked_index = _index_titles(comics, include_books=True)
+    if pool_index is None:
+        pool_index = _index_titles(trade_pool or [], include_books=False)
+
+    def find_trade(title: str) -> Optional[Comic]:
+        return linked_index.get(title) or pool_index.get(title)
 
     # Two-pass single-issue match: direct source_id wins, THEN
     # number-fallback fills remaining slots — but each Comic can only
@@ -227,11 +241,11 @@ def match_owned(
         direct = direct_by_index.get(i)
         trade = None
         if direct is None:
-            trade = trade_index.get(title)
+            trade = find_trade(title)
             if trade is None:
                 norm = strip_disambiguator(title)
                 if norm != title:
-                    trade = trade_index.get(norm)
+                    trade = find_trade(norm)
         if direct is not None or trade is not None:
             owned += 1
         pairs.append(MatchPair(title=title, direct=direct, trade=trade))
@@ -316,7 +330,10 @@ async def compute_progress(
     # Whole-library pool for the trade match — lets a crossover/event
     # series count tie-in issues that are collected under the
     # individual ongoing series rather than under the event.
-    trade_pool = (await session.exec(select(Comic))).all()
+    # Indexed once here: reading every collected-issues list again for each
+    # series made pages with all series take seconds.
+    library = (await session.exec(select(Comic))).all()
+    pool_index = _index_titles(library, include_books=False)
 
     out: dict[int, Progress] = {}
     for series in series_rows:
@@ -324,6 +341,6 @@ async def compute_progress(
         if not expected:
             continue
         comics = list(comics_by_series.get(series.id, {}).values())
-        _pairs, owned = match_owned(expected, comics, trade_pool=trade_pool)
+        _pairs, owned = match_owned(expected, comics, pool_index=pool_index)
         out[series.id] = Progress(owned=owned, total=len(expected))
     return out

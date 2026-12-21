@@ -25,12 +25,10 @@ chip that reveals them.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import delete as sa_delete, func
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -39,11 +37,9 @@ from app.db import get_session
 from app.models import Comic, ComicContainment, Copy
 from app.services import wookieepedia
 from app.services.dates import parse_date
+from app.templating import templates
 
 router = APIRouter(tags=["containment"])
-
-APP_DIR = Path(__file__).resolve().parents[1]
-templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 

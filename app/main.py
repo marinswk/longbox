@@ -6,7 +6,6 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -16,9 +15,10 @@ from app.migrations import run_migrations
 from app.routers import (
     add, admin, cleanup, comic_series, comics, containment, detail,
     duplicates, home, imports, library, lookup, missing, pwa, reading_log,
-    search, series as series_router, stats, tags,
+    search, series as series_router, stats, tags, thumbs,
 )
 from app.services.covers import covers_dir
+from app.templating import templates
 
 APP_DIR = Path(__file__).parent
 
@@ -139,9 +139,6 @@ async def lifespan(_app: FastAPI):
             await task
 
 
-_error_templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
-
-
 _HEADLINES = {
     404: ("Lost in hyperspace", "That page isn't in this longbox. Maybe a stale link, maybe a typo."),
     500: ("Something blew up", "An error escaped to the surface. The detail below may help."),
@@ -150,7 +147,7 @@ _HEADLINES = {
 
 async def _render_error(request: Request, status: int, detail: str | None) -> HTMLResponse:
     headline, blurb = _HEADLINES.get(status, ("Unexpected error", "Try again or head home."))
-    return _error_templates.TemplateResponse(
+    return templates.TemplateResponse(
         request, "error.html",
         {"status": status, "headline": headline, "blurb": blurb, "detail": detail},
         status_code=status,
@@ -193,6 +190,7 @@ def create_app() -> FastAPI:
         return {"status": "ok", "version": __version__}
 
     app.include_router(home.router)
+    app.include_router(thumbs.router)
     app.include_router(comics.router)
     app.include_router(lookup.router)
     app.include_router(add.router)

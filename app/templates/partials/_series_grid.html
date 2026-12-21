@@ -18,23 +18,23 @@
          class="flex h-full flex-col panel rounded-2xl p-3 transition hover:-translate-y-0.5">
         <div class="aspect-[3/4] w-full overflow-hidden rounded border-2 border-black bg-gray-100">
           {% if covers|length == 1 %}
-            <img src="{{ covers[0] }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+            <img src="{{ covers[0]|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />
           {% elif covers|length == 2 %}
             <div class="grid h-full w-full grid-cols-2 gap-px bg-black">
               {% for u in covers %}
-                <img src="{{ u }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+                <img src="{{ u|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />
               {% endfor %}
             </div>
           {% elif covers|length == 3 %}
             <div class="grid h-full w-full grid-cols-2 grid-rows-2 gap-px bg-black">
-              <img src="{{ covers[0] }}" alt="" loading="lazy" class="row-span-2 h-full w-full object-cover" />
-              <img src="{{ covers[1] }}" alt="" loading="lazy" class="h-full w-full object-cover" />
-              <img src="{{ covers[2] }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+              <img src="{{ covers[0]|thumb }}" alt="" loading="lazy" class="row-span-2 h-full w-full object-cover" />
+              <img src="{{ covers[1]|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+              <img src="{{ covers[2]|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />
             </div>
           {% elif covers|length >= 4 %}
             <div class="grid h-full w-full grid-cols-2 grid-rows-2 gap-px bg-black">
               {% for u in covers[:4] %}
-                <img src="{{ u }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+                <img src="{{ u|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />
               {% endfor %}
             </div>
           {% else %}
@@ -112,23 +112,23 @@
            3 use a 2×2 with one big, 4+ use a clean 2×2 grid. #}
         <div class="aspect-[3/4] w-full overflow-hidden rounded border-2 border-black bg-gray-100">
           {% if covers|length == 1 %}
-            <img src="{{ covers[0] }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+            <img src="{{ covers[0]|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />
           {% elif covers|length == 2 %}
             <div class="grid h-full w-full grid-cols-2 gap-px bg-black">
               {% for u in covers %}
-                <img src="{{ u }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+                <img src="{{ u|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />
               {% endfor %}
             </div>
           {% elif covers|length == 3 %}
             <div class="grid h-full w-full grid-cols-2 grid-rows-2 gap-px bg-black">
-              <img src="{{ covers[0] }}" alt="" loading="lazy" class="row-span-2 h-full w-full object-cover" />
-              <img src="{{ covers[1] }}" alt="" loading="lazy" class="h-full w-full object-cover" />
-              <img src="{{ covers[2] }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+              <img src="{{ covers[0]|thumb }}" alt="" loading="lazy" class="row-span-2 h-full w-full object-cover" />
+              <img src="{{ covers[1]|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+              <img src="{{ covers[2]|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />
             </div>
           {% elif covers|length >= 4 %}
             <div class="grid h-full w-full grid-cols-2 grid-rows-2 gap-px bg-black">
               {% for u in covers[:4] %}
-                <img src="{{ u }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+                <img src="{{ u|thumb }}" alt="" loading="lazy" class="h-full w-full object-cover" />
               {% endfor %}
             </div>
           {% else %}
