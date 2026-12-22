@@ -32,6 +32,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.db import get_session
 from app.models import Comic, ComicArc, ComicTag, Copy, Publisher, Series, StoryArc, Tag
 from app.services.list_filters import active_filters, page_address
+from app.services.read_marks import read_marks
 from app.templating import templates
 
 router = APIRouter(tags=["library"])
@@ -323,8 +324,10 @@ async def _query_page(
         )
         for cid, n in (await session.exec(cstmt)).all():
             counts[cid] = n
+    marks = await read_marks(session, comic_ids)
     for it in items:
         it["copies"] = counts.get(it["comic"].id, 0)
+        it["mark"] = marks.get(it["comic"].id)
 
     return items, int(total)
 

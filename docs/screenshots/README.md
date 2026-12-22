@@ -17,13 +17,13 @@ UI captures of the live app, referenced from the user-facing docs.
 
 | Filename | What it shows |
 |---|---|
-| `home-desktop.png` | Landing page hero + recent additions + series progress |
-| `library-desktop.png` | Filtered grid with the sidebar open |
+| `home-desktop.png` | Recent additions + the series closest to finishing |
+| `library-desktop.png` | Filtered covers with a removable filter tag |
 | `series-desktop.png` | Collage covers + completion bars |
-| `stats-desktop.png` | Composition donuts |
+| `stats-desktop.png` | Ranked bars |
 | `admin-desktop.png` | Admin hub (backup / restore / export / cleanup / danger zone) |
 | `comic-detail-desktop.png` | Full comic detail page |
-| `missing-desktop.png` | Owned-series gap report |
+| `series-detail-desktop.png` | One series: books in issue order, gaps, checklist tab |
 | `duplicates-desktop.png` | Redundantly-held issues |
 | `add-desktop.png` | The `/add` lookup form |
 | `home-mobile.png` | Mobile home |

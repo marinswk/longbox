@@ -42,19 +42,19 @@
   <ul class="covers big">
     {% for slot in shelf %}
       {% if slot.comic %}
-        <li class="tile">{{ lists.tile(slot.comic, slot.caption) }}</li>
+        <li class="tile">{{ lists.tile(slot.comic, slot.caption) }}{{ lists.read_mark(slot.comic, marks.get(slot.comic.id)) }}</li>
       {% else %}
         <li class="tile gap"><span class="cover none">Missing</span><b>Not owned</b><small title="{{ slot.titles|join(', ') }}">{{ slot.caption }}</small></li>
       {% endif %}
     {% endfor %}
     {% if not expected_total %}
-      {% for c in extras %}<li class="tile">{{ lists.tile(c, '#' ~ c.issue_number if c.issue_number else '') }}</li>{% endfor %}
+      {% for c in extras %}<li class="tile">{{ lists.tile(c, '#' ~ c.issue_number if c.issue_number else '') }}{{ lists.read_mark(c, marks.get(c.id)) }}</li>{% endfor %}
     {% endif %}
   </ul>
   {% if expected_total and extras %}
     <h2 class="group">Also in this series</h2>
     <ul class="covers big">
-      {% for c in extras %}<li class="tile">{{ lists.tile(c, '#' ~ c.issue_number if c.issue_number else '') }}</li>{% endfor %}
+      {% for c in extras %}<li class="tile">{{ lists.tile(c, '#' ~ c.issue_number if c.issue_number else '') }}{{ lists.read_mark(c, marks.get(c.id)) }}</li>{% endfor %}
     </ul>
   {% endif %}
 </section>

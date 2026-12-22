@@ -8,7 +8,7 @@ comic-book-themed UI. Runs as a single Docker container.
 **Stack:** FastAPI · SQLModel + SQLite (aiosqlite) · Alembic · HTMX + Tailwind
 (CDN). No Node / JS build step; one Python process.
 
-**Currently:** 668 passing tests, 13 migrations, single-user / LAN-only by
+**Currently:** 676 passing tests, 13 migrations, single-user / LAN-only by
 design.
 
 ![Home](docs/screenshots/home-desktop.png)
@@ -21,10 +21,10 @@ design.
 |---|---|
 | **Add** | ISBN / UPC / ComicVine ID / Metron ID lookup. Free-text search across every source in parallel. Per-comic re-pick when the auto-match is wrong. Camera-based barcode scanner. |
 | **Variant covers** | When the source exposes a cover gallery (Wookieepedia ships gallery sections on most singles), the add flow surfaces a thumbnail strip of every variant. Pick the one you own; the variant label + cover are stored per-Copy so progress math stays correct. |
-| **Library browse** | Card grid with filters: publisher, series, year, fandom, format, continuity, era, tag, story arc, read status, storage. Group by. Bulk edit (storage / format / fandom / canon / era / mark-read / tag add/remove / delete). Stats donut slices link straight to the matching filtered view. |
+| **Library browse** | Card grid with filters: publisher, series, year, fandom, format, continuity, era, tag, story arc, read status, storage. Group by. Bulk edit (storage / format / fandom / canon / era / mark-read / tag add/remove / delete). One tap on a cover marks it as read (tap again to undo). Rows on the stats page link straight to the matching filtered view. |
 | **Series view** | `/series` index with collage covers, completion bars, status (complete / in progress / untracked). Series detail page shows progress, owned vs. missing issues, refresh-from-source button, merge UI. Multi-series membership: a comic can belong to N series (omnibus collecting from multiple titles). |
 | **Containment** | One Comic can declare it contains other Comics — TPB inside an omnibus, issue inside a TPB. Renders both directions on the detail page (what this contains; what owns this). |
-| **Stats** | KPI strip, composition donuts (fandom / format / continuity / era), physical copies donuts (read status / condition / storage), 12-month activity bars (added / read), highlights (oldest, most recent, heaviest add-month, most-tagged). Every donut slice is clickable. |
+| **Stats** | KPI strip, ranked bars for the collection (fandom / format / continuity / era) and the copies (read status / condition / storage), 12-month activity bars (added / read), highlights (oldest, most recent, heaviest add-month, most-tagged). Every row is clickable. |
 | **Tags** | Free-form tagging. Tag index at `/tags`. Auto-tagging on add from upstream characters / story arcs. Bulk tag add/remove on `/library`. |
 | **CSV import** | Five-step wizard: upload → map columns → choose sources → resolve rows (search + multi-hit picker + custom-query) → commit. Round-trippable CSV template. |
 | **Duplicates** | `/duplicates` flags comics owned multiple ways (e.g. the same issue physically AND collected inside an omnibus you also own). Filterable view; one-click jump to the comic. |
@@ -39,11 +39,11 @@ design.
 | | |
 |---|---|
 | ![Library](docs/screenshots/library-desktop.png) | ![Series](docs/screenshots/series-desktop.png) |
-| `/library` — card grid + filter sidebar | `/series` — collage covers + completion bars |
+| `/library` — covers, with filters and one-tap read marks | `/series` — collage covers + completion bars |
 | ![Stats](docs/screenshots/stats-desktop.png) | ![Comic detail](docs/screenshots/comic-detail-desktop.png) |
-| `/stats` — composition donuts + KPIs | `/comic/{id}` — full detail page with creators, tags, multi-series links |
-| ![Missing](docs/screenshots/missing-desktop.png) | ![Duplicates](docs/screenshots/duplicates-desktop.png) |
-| `/missing` — gap report across owned series | `/duplicates` — issues you hold redundantly |
+| `/stats` — ranked bars that open the matching comics | `/comic/{id}` — full detail page with creators, tags, multi-series links |
+| ![Series page](docs/screenshots/series-detail-desktop.png) | ![Duplicates](docs/screenshots/duplicates-desktop.png) |
+| `/series/{id}` — your books in issue order, with the gaps | `/duplicates` — issues you hold redundantly |
 
 Mobile-responsive throughout:
 
