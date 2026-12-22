@@ -43,6 +43,7 @@ from app.services.errors import UpstreamRateLimit
 from app.services.list_filters import active_filters, page_address
 from app.services.series_progress import compute_progress, match_owned, parse_canceled, parse_expected
 from app.services.series_shelf import Labels, build_shelf
+from app.services.read_marks import read_marks
 from app.templating import templates
 
 # Map of source-name -> async fetcher that takes a source_id (article
@@ -142,6 +143,9 @@ async def _load(session: AsyncSession, series_id: int) -> dict:
         "canceled_titles": canceled,
         "extras": extras,
         "shelf": build_shelf(pairs, labels),
+        "marks": await read_marks(session, [
+            c.id for c in [*comics, *(p.trade for p in pairs if p.trade)]
+        ]),
         "missing_text": labels.join(missing),
         "numbered": [(n, p) for n, p in numbered if n is not None],
         "specials": [p for n, p in numbered if n is None],

@@ -195,6 +195,20 @@ h2.group small { color: var(--soft); font-weight: 500; font-size: 15px; }
 .more .meter { width: 220px; }
 .empty { display: grid; justify-items: center; gap: 18px; padding: 80px 20px; text-align: center; }
 .empty h2 { font-size: 22px; font-weight: 700; }
+/* The read mark: a ring on the cover's bottom corner, a yellow tick once read.
+   The margin is the cover's height (150% of its width), less the mark. */
+.readmark { position: absolute; top: 0; right: 8px; margin-top: calc(150% - 38px); display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0; border: 2px solid #f1f1ee; border-radius: 50%; background: rgb(23 24 27 / .6); color: #f1f1ee; }
+.readmark::after { content: ""; position: absolute; inset: -9px; } /* a finger-sized target */
+button.readmark { cursor: pointer; transition: opacity .12s; }
+.readmark[aria-pressed=false] svg { visibility: hidden; }
+.readmark[aria-pressed=false]:hover svg { visibility: visible; }
+span.readmark, .readmark[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #17181b; }
+@media (hover: hover) {
+  .readmark[aria-pressed=false] { opacity: 0; }
+  .tile:hover .readmark, .readmark:focus-visible { opacity: 1; }
+}
+.readmark.htmx-request { opacity: .5; }
+.selecting .readmark { display: none; }
 .pick { position: absolute; top: 0; right: 0; width: 100%; aspect-ratio: 2/3; display: none; justify-content: flex-end; padding: 10px; cursor: pointer; border-radius: 6px; }
 .pick input { width: 26px; height: 26px; cursor: pointer; }
 .pick:has(input:checked) { box-shadow: inset 0 0 0 3px var(--accent); }

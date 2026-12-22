@@ -99,7 +99,7 @@ app/
 │   └── *.html          one file per top-level page
 │
 ├── static/             theme.js (Tailwind palette), app.css, app.js, icons
-└── tests/              pytest suite (668 tests across 73 files)
+└── tests/              pytest suite (676 tests across 74 files)
 
 alembic/versions/       0001 → 0013 sequential migrations
 .githooks/pre-commit    prompt-injection marker scan (opt-in via core.hooksPath)

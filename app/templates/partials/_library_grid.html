@@ -27,6 +27,7 @@
           <small>{% if it.series and it.series.name != name %}{{ it.series.name }}{% elif it.publisher %}{{ it.publisher.name }}{% endif %}{% if comic.issue_number %} #{{ comic.issue_number }}{% endif %}</small>
           {% if it.copies > 1 %}<small>{{ it.copies }} copies</small>{% elif not it.copies %}<small>Not owned</small>{% endif %}
         </a>
+        {{ lists.read_mark(comic, it.mark) }}
         <label class="pick" title="Select for bulk edit">
           <input type="checkbox" class="lb-bulk-check" value="{{ comic.id }}" aria-label="Select {{ name }}"
                  onchange="window.lbBulk && lbBulk.update()" />

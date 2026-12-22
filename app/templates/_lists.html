@@ -11,6 +11,16 @@
 <a href="/comic/{{ comic.id }}">{{ cover_img(comic, name) }}<b title="{{ name }}">{{ name }}</b>{% if sub %}<small title="{{ sub }}">{{ sub }}</small>{% endif %}</a>
 {%- endmacro %}
 
+{# The tick on a cover: mark a comic as read without opening it. #}
+{% macro read_mark(comic, mark) -%}
+{%- set name = comic.title or 'this comic' -%}
+{% if mark and mark.fixed %}<span class="readmark" title="Read{% if mark.on %} on {{ mark.on }}{% endif %}">{{ ui.icon('check', 16) }}<span class="sr-only">Read</span></span>
+{% elif mark %}<button type="button" class="readmark lb-mini-tap" aria-pressed="{{ 'true' if mark.read else 'false' }}"
+  aria-label="{{ name }}: read" title="{{ 'Read today, undo' if mark.read else 'Mark as read' }}"
+  hx-post="/comic/{{ comic.id }}/read-mark" hx-swap="outerHTML"
+  hx-vals='{"read": "{{ 0 if mark.read else 1 }}", "was": "{{ mark.was }}"}'>{{ ui.icon('check', 16) }}</button>{% endif %}
+{%- endmacro %}
+
 {% macro active_filters(filters, clear_url) -%}
 {% if filters %}
 <div class="tags">

@@ -53,6 +53,7 @@ from app.routers.add import (
     _persist_creators,
     _refetch_candidate,
 )
+from app.services.read_marks import set_read
 from app.templating import templates
 
 
@@ -621,6 +622,23 @@ async def edit_copy(
     await session.commit()
     ctx = await _load(session, comic_id)
     return templates.TemplateResponse(request, "partials/_copies_section.html", ctx)
+
+
+@router.post("/comic/{comic_id}/read-mark", response_class=HTMLResponse)
+async def cover_read_mark(
+    comic_id: int, request: Request, session: SessionDep,
+    read: bool = Form(True), was: str = Form(""),
+) -> HTMLResponse:
+    """The tick on a cover in the library and series pages: mark as read
+    today, or take today's mark back. Returns the tick's new state."""
+    comic = await session.get(Comic, comic_id)
+    if comic is None:
+        raise HTTPException(status_code=404, detail="comic not found")
+    mark = await set_read(session, comic_id, read, was)
+    await session.refresh(comic)
+    return templates.TemplateResponse(
+        request, "partials/_read_mark.html", {"comic": comic, "mark": mark},
+    )
 
 
 @router.post("/comic/{comic_id}/mark-read", response_class=HTMLResponse)

@@ -67,6 +67,14 @@ URL you were on (filters preserved).
 The checkbox selections survive HTMX grid swaps (filter changes,
 pagination) within the same `/library` session.
 
+## Read marks on the covers
+
+The ring on a cover's bottom corner (on a computer it appears when you
+point at the cover) marks the comic as read today without opening it. The
+tick turns yellow; tap it again to undo. A comic read on an earlier day
+shows the tick but can't be undone from here, so its date stays safe: change
+it on the comic's page. The books on a series page have the same mark.
+
 ## Group by
 
 Setting **Group by = series** turns the flat grid into stacked
@@ -88,7 +96,7 @@ that's a dropdown takes the single value.
 
 ## Stats integration
 
-Slices on the stats donuts at `/stats` are clickable — clicking, say,
-the "trade paperback" slice in the Format donut takes you to
+Rows on `/stats` are clickable — clicking, say, "Trade Paperback"
+under Format takes you to
 `/library?format=trade+paperback`. Sentinel labels (`(unset)`,
 `unknown`) are non-clickable.
