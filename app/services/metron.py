@@ -8,7 +8,7 @@ Why no ISBN lookup: Metron's REST API has no public filter for ISBN. The
 /api/arc/, etc. — every call returns the full default page regardless.
 ISBNs are stored on the issue payload but unsearchable. /api/collection/
 is the user's own personal library tracker (auth-scoped), not a public
-ISBN index. ISBN lookups go through Open Library instead — see PLAN.md §3.
+ISBN index. ISBN lookups go through Open Library instead.
 
 Auth is HTTP Basic (METRON_USER + METRON_PASS).
 """

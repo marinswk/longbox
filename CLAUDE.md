@@ -1,24 +1,10 @@
-# CLAUDE.md — context for future AI-pair-coding sessions
-
-This file is a project-orientation primer. Read it first when you
-return to Longbox after time away.
-
----
+# CLAUDE.md — Longbox
 
 ## What this app is
 
 Self-hosted comic-collection manager. Single Python container behind
 Docker. SQLite + cover image files persisted in `/data`. No multi-user,
-no auth, no cloud. LAN deploy via Portainer.
-
-Currently **676 passing tests** across 74 files. Last shipped: variant
-cover tracking (per-Copy), Wookieepedia parser polish (year disambiguator,
-{{Book}} infobox, movie-adaptation umbrella routing), series-progress
-matcher hardening (one comic → one expected entry; no host-book credit
-from partial-story reprints), and public-release prep (LICENSE,
-CONTRIBUTING, SECURITY).
-
----
+no auth, no cloud. Deployed from Git with Docker Compose on a LAN.
 
 ## Stack — fixed decisions, don't re-litigate
 
@@ -40,111 +26,16 @@ CONTRIBUTING, SECURITY).
 - **Docker** multi-stage build: `builder → test → runtime`. The
   `test` target runs the whole suite via `docker run --rm longbox-test`.
 
----
-
-## How to do common things
-
-### Run the suite (locally, no host Python)
+## Run the tests
 
 ```bash
 docker build --target test -t longbox-test .
-docker run --rm longbox-test
+docker run --rm longbox-test                                  # all
+docker run --rm longbox-test pytest -q app/tests/test_pwa.py  # one file
 ```
 
-A single test file:
-
-```bash
-docker run --rm longbox-test pytest -q app/tests/test_pwa.py
-```
-
-### Restart the live container with the latest code
-
-```bash
-docker compose up -d --build
-```
-
-Healthcheck: `curl http://localhost:8080/health` (returns `{"status":"ok"}`).
-
-### Inspect the live DB
-
-```bash
-docker exec longbox python -c "
-import asyncio
-from sqlmodel import select
-from app.db import SessionLocal
-from app.models import Series  # or whatever
-async def main():
-    async with SessionLocal() as s:
-        rows = (await s.exec(select(Series).limit(10))).all()
-        for r in rows:
-            print(r)
-asyncio.run(main())
-"
-```
-
-### Add a migration
-
-1. Add the table/column to `app/models.py`
-2. New file under `alembic/versions/` numbered sequentially (`0008_...`)
-3. Migration auto-runs on next startup via lifespan
-4. If the change is "backfill existing rows", add a small async
-   function to `app/services/fandoms.py` (yes the module name is a
-   historical artifact; it's where every backfill lives) and call it
-   from the lifespan list in `app/main.py`. Make it idempotent.
-
-### Add a new top-level page
-
-1. New router file in `app/routers/foo.py`
-2. Import + `app.include_router(foo.router)` in `app/main.py`
-3. New template `app/templates/foo.html` extending `_base.html`
-4. Add it to `main_nav` or `more_nav` in `_base.html` (feeds both menus)
-5. Test file `app/tests/test_foo.py`
-
-### Add a new metadata source
-
-1. New module `app/services/yoursource.py` exposing `is_configured()`,
-   `search_isbn(isbn)`, `search_upc(upc)`, `get_issue(id)`,
-   `search_text(query, sources=None)` as needed.
-2. Add to the parallel fan-out in `app/services/aggregator.py`:
-   - `lookup_full(identifier, sources=None)` — ISBN/UPC/issue-id
-     exact-match branch
-   - `search_text(query, sources=None)` — free-text branch
-   - Add the source key to `_SOURCE_PRIORITY` for ranking
-3. Add to `app/services/import_sources.py::build_source_tiles` so the
-   CSV wizard offers it as a checkbox tile.
-4. Update `app/services/repick.py` if the source has special
-   refresh/repick behavior (most don't).
-
----
-
-## File-by-file what-lives-where
-
-Quick map of where the meat is. See `docs/architecture.md` for the
-full layout.
-
-- **`app/main.py`** — `create_app()` factory + `lifespan` with the
-  full backfill chain. Don't add long-running tasks inline; anything that
-  calls upstream goes in `_network_backfills` (background).
-- **`app/routers/`** — one file per URL family. Routes named like
-  `{action}_{noun}` (`comic_repick_apply`, `import_row_search`).
-- **`app/services/aggregator.py`** — the multi-source dispatcher.
-  Critical for understanding how lookups work.
-- **`app/services/repick.py::apply_repick`** — the canonical "swap a
-  comic's source + force-overwrite metadata + reassign series" flow.
-  Both `/repick/apply` and `/refresh` go through this so they can't
-  drift.
-- **`app/services/fandoms.py`** — every lifespan backfill lives here
-  (the name is historical; it predates the fandom-on-Comic migration).
-- **`app/services/csv_import.py`** — CSV parser, autosuggest matcher,
-  `translate_format()` (used everywhere, not just import).
-- **`app/services/wipe.py`** — factory reset. Truncate order matters
-  (FK constraints).
-- **`app/templates/_base.html`** — page frame: side menu, phone bar, "More"
-  menu, search dialog, install help. Lists share the macros in `_lists.html`.
-- **`app/services/series_shelf.py`** — the series page's order of books, its
-  "missing" slots and labels such as "33–43 and Annual 3".
-
----
+Recipes (a migration, a page, a metadata source, looking into the live
+database) and a map of the code: `docs/development.md`.
 
 ## Out-of-scope features (don't reintroduce!)
 
@@ -161,8 +52,6 @@ for historical accuracy, but **never code them back in**:
 
 The `ROADMAP.md` "Permanently out of scope" section is the source of
 truth for this.
-
----
 
 ## Conventions to follow
 
@@ -197,8 +86,6 @@ truth for this.
 - **No new dependencies without a reason.** The stack is intentionally
   tiny. If you're tempted to add a package, check whether the existing
   primitives (HTMX, vanilla JS, Pillow-free SVG icons, etc.) can do it.
-
----
 
 ## Known sharp edges
 
@@ -240,32 +127,17 @@ truth for this.
   `_first_line()` (in `wookieepedia.py`) when reading
   single-valued fields. The lifespan backfill cleans legacy rows.
 
----
+## Phones
 
-## Mobile pass — current state
-
-All four phases shipped. The app:
-- Renders at 360px wide cleanly
-- Has a bottom bar (Home, Library, Add, Series, More) instead of the side menu
-- Has bottom-sheet filter drawers on `/library` + `/series`
-- Has dismissable flash banners + safe-area-inset
-- Has a fullscreen barcode scanner with torch + haptic
-- Installs as a PWA (manifest + service worker + apple-touch-icon)
-- Works offline (last cached pages, immutable covers)
-
-What's NOT mobile-optimized:
-- Some less-trafficked pages (`/duplicates`, `/reading-log`) get the
-  Phase 1 globals but no specific layout work. They're usable but not
-  hand-tuned.
-- The CSV wizard's resolve step has lots of dense UI; on phones it
-  scrolls a lot. Acceptable for now.
-
----
+Every page has to work at 360 px: bottom bar instead of the side menu, bottom
+sheets for filters, a fullscreen scanner, installable, last pages offline.
+`/duplicates`, `/reading-log` and the CSV wizard's resolve step only have the
+general styles.
 
 ## When in doubt
 
-- Read `ROADMAP.md` for what's done and what's left.
-- Read `docs/architecture.md` for the codebase layout.
+- Read `ROADMAP.md` for what may come next.
+- Read `docs/development.md` and `docs/architecture.md` for recipes and layout.
 - Read `docs/*.md` for per-feature user docs (also useful for
   understanding intent when refactoring).
 - Run the tests before pushing. They're fast (~35s full suite).

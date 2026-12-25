@@ -13,4 +13,3 @@ __pycache__
 data/
 *.db
 *.sqlite*
-PLAN.md

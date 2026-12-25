@@ -99,9 +99,9 @@ app/
 │   └── *.html          one file per top-level page
 │
 ├── static/             theme.js (Tailwind palette), app.css, app.js, icons
-└── tests/              pytest suite (676 tests across 74 files)
+└── tests/              pytest suite
 
-alembic/versions/       0001 → 0013 sequential migrations
+alembic/versions/       sequential migrations
 .githooks/pre-commit    prompt-injection marker scan (opt-in via core.hooksPath)
 Dockerfile              multi-stage: builder → test → runtime
 docker-compose.yml      single-container production deploy

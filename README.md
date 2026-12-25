@@ -8,8 +8,7 @@ comic-book-themed UI. Runs as a single Docker container.
 **Stack:** FastAPI · SQLModel + SQLite (aiosqlite) · Alembic · HTMX + Tailwind
 (CDN). No Node / JS build step; one Python process.
 
-**Currently:** 676 passing tests, 13 migrations, single-user / LAN-only by
-design.
+Single-user and LAN-only by design.
 
 ![Home](docs/screenshots/home-desktop.png)
 
@@ -55,7 +54,9 @@ Mobile-responsive throughout:
 
 ## Deploy
 
-### Portainer / git-pull stack (production)
+### From Git with Portainer or Komodo
+
+In Portainer (Komodo works the same, with a stack from a Git repo):
 
 1. **Stacks → Add stack → Repository**.
 2. Repository URL: this repo. Authenticate if private.
